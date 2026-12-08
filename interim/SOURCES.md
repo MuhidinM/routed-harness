@@ -1,11 +1,32 @@
 # Sources
 
-For each mechanism a scenario rests on: where it is documented, or where we observed it.
+For each mechanism a scenario rests on: where it is documented, or where we observed it. Aliases are listed in full under References.
 
-| Mechanism | Source (alias) | Observed? |
-| --- | --- | --- |
-| _to be written_ | | |
+"Observed" means we saw it in our own runs. None are observed yet: the observation runs of Pi with a real key are still to come (see [`../observations/README.md`](../observations/README.md)).
+
+| Scenario | Mechanism | Source (alias) | Observed? |
+| --- | --- | --- | --- |
+| s1 | A router reads its minimum tier from a named policy key; if the key moves, the floor silently stops applying | Policy read from the field named in plugin config [DESIGN]; floors applied after the engine's advice [BRIEF] | No. Design risk. |
+| s1 | Pi routes per request through a virtual model and records the physical model per message | [PI-VM] | No |
+| s2 | Prompt caching reuses only an exact matching prefix; a change at the start of the prompt makes the rest a miss | [CACHE-A], [CACHE-B] | No |
+| s2 | Cache reads are billed far below base input price, so a lost cache raises cost per task | [CACHE-A], [CACHE-B] | No |
+| s2 | Compaction and model switches reset or rebuild the cache in Pi 1.8 | [PI-COMPACT], [PI-CL], [OBS-PI] | No |
+| s3 | Providers report cached input under different usage fields (`cache_read_input_tokens` vs `prompt_tokens_details.cached_tokens`), counted outside or inside the input total | [CACHE-A], [CACHE-B] | No |
+| s3 | Pi 1.8 fixed a usage bug that dropped cache read/write tokens for one provider, so field handling does break in practice | [PI-CL] | No |
+| s4 | Providers enforce requests-per-minute limits per usage tier and answer HTTP 429 above them | [RATE-A], [RATE-B] | No |
+| s4 | Our fallback never drops review or plan below their floor, so rejected floor-bound calls wait | [DESIGN], [BRIEF] | No. Design choice. |
+
+Prices and limits in the world are rounded list prices in minor units, set for the simulation; they are not quotes.
 
 ## References
 
-_Full references by alias go here._
+- **[BRIEF]** 10 Academy, TRP2 Week 1 challenge "The Routed Harness": client brief (Copperline), interim and final documents. Course pack, December 2026.
+- **[DESIGN]** This repo: `README.md` and `interim/world/world.json` (routing plugin description and the `kb-routing-policy` doc).
+- **[PI-VM]** Earendil Works, `@earendil-works/pi-coding-agent` 1.8.0, `docs/virtual-models.md`. Read from our pinned image, 2026-12-08.
+- **[PI-COMPACT]** Same package, `docs/compaction.md`.
+- **[PI-CL]** Same package, `CHANGELOG.md` (idle cache warming, message threads, reasoning drops on switch, usage-token fix).
+- **[OBS-PI]** This repo, [`observations/pi-1.8.0-docs.md`](../observations/pi-1.8.0-docs.md): our summary of the Pi docs above.
+- **[CACHE-A]** Anthropic, "Prompt caching", Claude API documentation. https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching (accessed December 2026).
+- **[CACHE-B]** OpenAI, "Prompt caching", API guide. https://platform.openai.com/docs/guides/prompt-caching (accessed December 2026).
+- **[RATE-A]** Anthropic, "Rate limits", Claude API documentation. https://docs.anthropic.com/en/api/rate-limits (accessed December 2026).
+- **[RATE-B]** OpenAI, "Rate limits", API guide. https://platform.openai.com/docs/guides/rate-limits (accessed December 2026).

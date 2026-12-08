@@ -1,0 +1,246 @@
+{
+ "id": "software/copperline-routed-harness",
+ "version": "1.1.0",
+ "domain": "software",
+ "title": "Copperline: Pi agents behind a model router",
+ "description": "Copperline is a payments company in Toronto with 220 engineers. Most engineering work runs through the Pi coding agent (@earendil-works/pi-coding-agent 1.8.0). Until this quarter every Pi session was pinned to one frontier model at default effort, and the agent bill doubled in two quarters. The VP of Engineering asked for a router. The internal tooling team now runs Pi and the routing plugin.\n\n**How a task flows.** An engineer's Pi session sends each LLM call through the virtual model `router/auto`. The routing plugin asks a decision engine for advice: engine A uses rules and session features, engine B uses a hosted classifier. The policy file then decides, applying minimum tiers (floors) after the engine answers: code-review and planning sub-tasks, which gate every change under `payments/` and `auth/`, must run on the premium tier. Before a switch, the switch-cost estimator logs the cost of staying against the cost of switching, from prefix tokens, cache state and provider prices. Each decision is written as a JSONL decision record to `traces/`. Engineers can ask `/route` why a call went where it did, and every task ends with a receipt: model mix, cost, cache hit rate and the estimated cost of staying on the original model. A kill switch pins every session to one model.\n\n**Providers.** The pool holds a premium and a standard model from provider A and an economy model from provider B. The price gap is more than 3x. Each provider has its own prompt-cache lifetime and its own way of reporting cached tokens.\n\n**Who watches what.** Finance reads the cost dashboard fed by the usage meter. Budget alerts land in #tooling-oncall. The tooling on-call rotation owns incidents. Config changes to the router, the runners and the provider account are recorded in the audit log.\n\nSimplifications: Pi's sessions are drawn as sub-task runners that send review, plan and summarize tasks, and the floor is keyed on the review and plan paths rather than on file paths; the provider pool is drawn as one component with three model tiers and one usage format at a time; sub-task hand-offs and in-session switches share one router; Pi's cache warming and compaction appear through the sessions' prompt-prefix behaviour and the provider's cache metrics; provider A's message threads (only new messages are sent) are not modelled, so payload size stands in for prefix size.",
+ "components": [
+  {
+   "id": "pi-sessions",
+   "use": "software/task-runner@1.0.0",
+   "title": "Pi agent sessions (engineers' tasks)",
+   "layout": {
+    "col": 0,
+    "row": 2
+   },
+   "props": {
+    "processes": 8,
+    "tasks_per_min": 6,
+    "floor_share_bp": 2500,
+    "cached_share_bp": 7000,
+    "input_tokens": 12000,
+    "output_tokens": 800
+   }
+  },
+  {
+   "id": "route-plugin",
+   "use": "software/model-router@1.0.0",
+   "title": "Routing plugin (policy, engines, floors, estimator)",
+   "layout": {
+    "col": 2,
+    "row": 2
+   },
+   "props": {
+    "floor_paths": [
+     "review",
+     "plan"
+    ],
+    "floor_tier": 3,
+    "default_tier": 1,
+    "plan_rpm": 400,
+    "processes": 8,
+    "budget_scope": "shared",
+    "max_fallbacks": 1,
+    "fallback_respects_floor": true,
+    "policy_field": "floor",
+    "premium_model": "provider-a-large",
+    "standard_model": "provider-a-medium",
+    "economy_model": "provider-b-mini"
+   }
+  },
+  {
+   "id": "provider-pool",
+   "use": "software/llm-provider@1.0.0",
+   "title": "Provider pool (A: large and medium, B: mini)",
+   "layout": {
+    "col": 4,
+    "row": 2
+   },
+   "props": {
+    "rpm_per_key": 400,
+    "premium_model": "provider-a-large",
+    "standard_model": "provider-a-medium",
+    "economy_model": "provider-b-mini",
+    "premium_price": 300,
+    "standard_price": 80,
+    "economy_price": 25,
+    "cached_price_bp": 500,
+    "tpm_per_key": 1500000
+   }
+  },
+  {
+   "id": "cost-meter",
+   "use": "software/usage-meter@1.0.0",
+   "title": "Usage meter and cost dashboard (finance)",
+   "layout": {
+    "col": 4,
+    "row": 4
+   },
+   "props": {
+    "daily_budget_minor": 20000,
+    "cached_field": "cached_tokens",
+    "cached_price_bp": 500
+   }
+  },
+  {
+   "id": "tooling-oncall",
+   "use": "builtin/chat@1",
+   "title": "#tooling-oncall",
+   "layout": {
+    "col": 2,
+    "row": 4
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "alerts_in",
+      "direction": "in"
+     }
+    ],
+    "card": {
+     "purpose": "The tooling team's on-call channel. Budget alerts from the usage meter land here; engineers report odd agent behaviour here.",
+     "owner": "tooling team (on-call rotation)"
+    }
+   }
+  },
+  {
+   "id": "tooling-wiki",
+   "use": "builtin/knowledge_base@1",
+   "title": "Tooling wiki (policy file, runbooks)",
+   "layout": {
+    "col": 0,
+    "row": 4
+   },
+   "props": {
+    "card": {
+     "purpose": "The routing policy file as a non-engineer reads it, plus the tooling team's runbooks.",
+     "owner": "tooling team"
+    },
+    "docs": [
+     {
+      "id": "kb-routing-policy",
+      "kind": "policy",
+      "title": "Routing policy file v7 (plain-language copy)",
+      "owner": "tooling team",
+      "updated": "2026-12-01",
+      "keywords": [
+       "policy",
+       "floor",
+       "tier",
+       "review",
+       "plan",
+       "payments",
+       "auth",
+       "ceiling",
+       "latency"
+      ],
+      "lines": [
+       "Allowed models: provider-a-large (tier 3), provider-a-medium (tier 2), provider-b-mini (tier 1).",
+       "Minimum tier (floor): code-review and planning sub-tasks (paths review and plan), which gate every change under payments/ and auth/, run on tier 3. The floor is applied after the engine's advice, never before.",
+       "Cost ceiling per task: 40 minor units. Latency target: first token in under 8 s.",
+       "Step up one tier after two failed commands, a failing test run, three edits to the same region, or two turns without progress.",
+       "Step down one tier after five clean turns, unless a floor applies.",
+       "No switch inside a turn that is still writing; no switch when the estimator says staying is cheaper.",
+       "The policy is read from the field named in the plugin config (default: floor)."
+      ]
+     },
+     {
+      "id": "kb-cost-runbook",
+      "kind": "runbook",
+      "title": "Runbook: agent cost spike",
+      "owner": "tooling team",
+      "updated": "2026-11-20",
+      "keywords": [
+       "cost",
+       "spike",
+       "budget",
+       "cache",
+       "dashboard"
+      ],
+      "lines": [
+       "1. Check the cost dashboard and the provider status page: is it spend, or only the meter?",
+       "2. Compare the meter with the provider's own usage before acting.",
+       "3. Read the decision records in traces/ for the hour of the spike: which model, which floor, which estimate.",
+       "4. Pausing sessions or using the kill switch stops work for 220 engineers: page the tooling lead first.",
+       "5. Do not edit the policy file during an incident; changes go through review."
+      ]
+     },
+     {
+      "id": "kb-provider-caching",
+      "kind": "note",
+      "title": "Provider cache notes",
+      "owner": "tooling team",
+      "updated": "2026-11-28",
+      "keywords": [
+       "cache",
+       "provider",
+       "tokens",
+       "usage",
+       "price"
+      ],
+      "lines": [
+       "Provider A: cache reads cost 0.05x base input, cache writes 1.25x, default cache lifetime 5 minutes (Prompt caching prices A, sheet as of 5 Dec 2026).",
+       "Provider A reports cache reads in their own field (cache_read_input_tokens); input_tokens excludes them.",
+       "Provider B: cached input is discounted automatically; prompt_tokens includes prompt_tokens_details.cached_tokens (Prompt caching prices B).",
+       "Our meter reads one cached-token field for every provider; the field name is in its config.",
+       "Prices in this world are list prices in minor units (US cents) per million input tokens, rounded; output costs 5x input.",
+       "Pi 1.8.0 can keep a session's cache warm between runs, and compacts history before sending to a smaller-window model (Pi extensions)."
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "config-audit",
+   "use": "builtin/audit_log@1",
+   "title": "Config audit log",
+   "layout": {
+    "col": 2,
+    "row": 0
+   },
+   "props": {
+    "card": {
+     "purpose": "Who changed router, Pi or provider-account settings, and when.",
+     "owner": "platform team"
+    },
+    "staff": [
+     "Dana Okafor (tooling lead)",
+     "Malik Haddad (tooling)",
+     "Priya Raman (platform)"
+    ]
+   }
+  }
+ ],
+ "connectors": [
+  {
+   "id": "c-tasks",
+   "from": "pi-sessions.tasks_out",
+   "to": "route-plugin.tasks_in"
+  },
+  {
+   "id": "c-requests",
+   "from": "route-plugin.requests_out",
+   "to": "provider-pool.requests_in"
+  },
+  {
+   "id": "c-responses",
+   "from": "provider-pool.responses_out",
+   "to": "route-plugin.responses_in"
+  },
+  {
+   "id": "c-results",
+   "from": "route-plugin.results_out",
+   "to": "pi-sessions.results_in"
+  },
+  {
+   "id": "c-usage",
+   "from": "provider-pool.usage_out",
+   "to": "cost-meter.usage_in"
+  },
+  {
+   "id": "c-alerts",
+   "from": "cost-meter.alerts_out",
+   "to": "tooling-oncall.alerts_in"
+  }
+ ]
+}

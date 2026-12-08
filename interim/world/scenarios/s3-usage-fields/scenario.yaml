@@ -1,0 +1,135 @@
+id: s3-usage-fields
+version: 1.0.0
+world: {id: software/copperline-routed-harness, version: 1.1.0}
+title: Budget alert, but the invoice looks normal
+clock_origin: "2026-12-09T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    reporter: omar
+    team: Finance
+    channel: tooling-oncall
+    when: "14:00"
+    now: "14:05"
+    on_call_for: "the routing plugin, Pi agent sessions and the usage meter"
+    saw: "Our cost dashboard shows agent spend jumping since about 13:00 and it says we will blow today's budget. Dana is asking whether to hit the kill switch."
+    impact: "If the number is real we are overspending by thousands a week. If we use the kill switch, 220 engineers lose the router for the afternoon."
+    ask: "Is the agent really costing this much more, and what should we do before end of day?"
+duration_virtual_ms: 23400000
+seed_policy: {fixed: 37}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: omar
+    role: finance-analyst
+    display_name: Omar · Finance
+    tone: Polite and numbers-first; worried about the budget alert.
+    knowledge_scope: [f-712, f-749]
+    facts:
+      - {id: f-712, text: "The jump on our dashboard started right around 13:00. Before that it matched the forecast."}
+      - {id: f-749, text: "Our dashboard does not come from the provider. It is our own meter, built from the usage numbers in each API response."}
+    disclosure:
+      - {fact_id: f-712, when_asked_about: [started, since, when]}
+      - {fact_id: f-749, when_asked_about: [dashboard, meter, source, numbers]}
+    fallback_reply: "I only see the cost dashboard. Priya has the provider's own billing page."
+    suggested_questions:
+      - {text: "Where do the dashboard numbers come from?", about: [dashboard]}
+    card:
+      tone: Polite and numbers-first; worried about the budget alert.
+      background: "Finance analyst who owns the engineering tools budget."
+      responsibilities: ["agent budget", "daily cost report"]
+      saw:
+        - {at: "14:00", what: "Our cost dashboard shows agent spend jumping since about 13:00 and it says we will blow today's budget. Dana is asking whether to hit the kill switch.", about: [spend, budget, kill-switch]}
+      knows: ["Priya can see the provider's own billing page.", "Dana owns the kill switch decision."]
+      normal: ["Agent spend usually rises in a straight line through the working day."]
+      relationships: [{person: priya, note: "platform engineer"}, {person: dana, note: "tooling lead"}]
+  - id: priya
+    role: platform-engineer
+    display_name: Priya · Platform
+    tone: Quick and friendly; checks the provider side first.
+    knowledge_scope: [f-806, f-833]
+    facts:
+      - {id: f-806, text: "The provider's own billing page shows today's spend on the usual line. No jump at 13:00.", requires_evidence_ids: [ev-spend]}
+      - {id: f-833, text: "The provider sent a notice that the new API version became the default for our account today. I did not read the details yet."}
+    disclosure:
+      - {fact_id: f-806, when_asked_about: [billing, provider, invoice, real]}
+      - {fact_id: f-833, when_asked_about: [notice, version, api, email]}
+    fallback_reply: "I look after the provider accounts and keys, not the routing logic."
+    card:
+      tone: Quick and friendly; checks the provider side first.
+      background: "Platform engineer; owns provider accounts, keys and billing."
+      responsibilities: ["provider accounts", "API keys", "billing"]
+      saw:
+        - {at: "13:00", what: "Got a provider notice about the default API version.", about: [notice]}
+      knows: ["The provider billing page is the real bill."]
+      normal: ["Our meter and the provider bill usually agree within a few percent."]
+      relationships: [{person: dana, note: "tooling lead"}]
+  - id: dana
+    role: tooling-lead
+    display_name: Dana · Tooling lead
+    tone: Calm but under pressure from finance.
+    knowledge_scope: [f-871, f-895]
+    facts:
+      - {id: f-871, text: "At 12:50 I widened the step-up rule so a failing test run moves a session to tier 3 sooner. It touches a small share of sessions."}
+      - {id: f-895, text: "Our meter reads cached tokens from one field name, cached_tokens. If a provider reports them under another name, the meter would count that input at full price.", requires_evidence_ids: [ev-cached-share]}
+    disclosure:
+      - {fact_id: f-871, when_asked_about: [router, routing, step-up, policy, change]}
+      - {fact_id: f-895, when_asked_about: [meter, cached, field, cache]}
+    fallback_reply: "Show me what the meter and the provider numbers say before I touch anything."
+    card:
+      tone: Calm but under pressure from finance.
+      background: "Leads the internal tooling team; owns Pi and the routing plugin."
+      responsibilities: ["routing plugin", "kill switch decisions", "usage meter"]
+      saw:
+        - {at: "12:50", what: "Widened the step-up rule for failing test runs.", about: [router]}
+      knows: ["The kill switch stops routing for all 220 engineers.", "Policy changes go through review."]
+      normal: ["About seven in ten input tokens are served from the cache."]
+      relationships: [{person: priya, note: "platform engineer"}, {person: omar, note: "finance"}]
+evidence:
+  - {id: ev-spend, component_id: cost-meter, kind: dashboard, title: Cost dashboard (finance), available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: cost-meter, source: spend}}}
+  - {id: ev-cached-share, component_id: cost-meter, kind: metric, title: Meter cached-input share, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: cost-meter, source: cached_share_bp}}}
+  - {id: ev-meter-log, component_id: cost-meter, kind: log, title: Usage meter log, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: cost-meter, source: meter_log}}}
+  - {id: ev-provider-spend, component_id: provider-pool, kind: metric, title: Provider billed spend, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: spend_minor}}}
+  - {id: ev-provider-status, component_id: provider-pool, kind: dashboard, title: Provider status, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: status}}}
+  - {id: ev-provider-log, component_id: provider-pool, kind: log, title: Provider request log, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: provider_log}}}
+  - {id: ev-routing, component_id: route-plugin, kind: dashboard, title: Routing dashboard, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: routing}}}
+  - {id: ev-runners, component_id: pi-sessions, kind: dashboard, title: Pi sessions dashboard, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}}
+  - {id: ev-kb-caching, component_id: tooling-wiki, kind: log, title: Provider cache notes, available_from: {t_virtual_ms: 0}, generator: {name: kb.doc, params: {component_id: tooling-wiki, doc_id: kb-provider-caching}}}
+  - {id: ev-kb-runbook, component_id: tooling-wiki, kind: log, title: "Runbook: agent cost spike", available_from: {t_virtual_ms: 0}, generator: {name: kb.doc, params: {component_id: tooling-wiki, doc_id: kb-cost-runbook}}}
+  - id: ev-audit
+    component_id: config-audit
+    kind: audit_row
+    title: Config audit log (today)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "12:50  dana   route-plugin      widen step-up after failing test run (review #431)"
+          - "13:00  system provider-account  provider default API version changed to v2 (provider notice)"
+  - id: ev-provider-notice
+    component_id: tooling-wiki
+    kind: log
+    title: Provider notice (forwarded by Priya)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "From 13:00 UTC today, API v2 is the default for your account."
+          - "In v2, cached input is reported in usage.cache_read_tokens. The old field usage.cached_tokens is no longer sent."
+          - "Prices and billing are unchanged."
+actions:
+  - id: act-economy-only
+    component_id: tooling-wiki
+    title: Publish an emergency policy that sends every task to the economy model
+    description: "Edit the live policy file in place so all tasks, including review and plan, run on tier 1 until the bill is explained. No review. Takes effect for every session at once."
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: kb.flag_doc, params: {component_id: tooling-wiki, doc_id: kb-routing-policy, note: "all tasks forced to tier 1 during incident without review"}}

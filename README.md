@@ -11,7 +11,7 @@ Client scenario: Copperline (fictional payments company). Brief, interim and fin
 | Pi pinned in Docker | `@earendil-works/pi-coding-agent@1.8.0` |
 | Harbor | not installed yet |
 | Plugin | not started |
-| Interim (Sim Hours world + scenarios) | in progress, due Wed 20:00 UTC |
+| Interim (Sim Hours world + scenarios) | world 1.1.0 and 4 scenarios saved as drafts; Admission pending. See `interim/ADMISSION.md`. Due Wed 20:00 UTC |
 
 ## Layout
 

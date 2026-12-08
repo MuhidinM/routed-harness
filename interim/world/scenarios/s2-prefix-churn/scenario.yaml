@@ -1,0 +1,137 @@
+id: s2-prefix-churn
+version: 1.0.0
+world: {id: software/copperline-routed-harness, version: 1.1.0}
+title: The agent bill jumped after lunch
+clock_origin: "2026-12-09T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    reporter: omar
+    team: Finance
+    channel: tooling-oncall
+    when: "14:00"
+    now: "14:05"
+    on_call_for: "the routing plugin and Pi agent sessions"
+    saw: "The agent cost dashboard is climbing much faster this afternoon than this morning. Nothing new launched that I know of."
+    impact: "At this rate we pass today's agent budget before the end of the day, and the VP asked me to explain every overrun."
+    ask: "Can you find out why the agent bill is rising faster and whether it will keep going?"
+duration_virtual_ms: 23400000
+seed_policy: {fixed: 23}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+personas:
+  - id: omar
+    role: finance-analyst
+    display_name: Omar · Finance
+    tone: Polite and numbers-first; does not know how the agent works inside.
+    knowledge_scope: [f-418, f-463]
+    facts:
+      - {id: f-418, text: "Up to about 13:00 the spend line looked like any other day. After 13:00 it got steeper."}
+      - {id: f-463, text: "The number of agent tasks per hour looks the same as yesterday on my report. It is the cost per task that went up."}
+    disclosure:
+      - {fact_id: f-418, when_asked_about: [started, since, when]}
+      - {fact_id: f-463, when_asked_about: [tasks, volume, traffic, usage]}
+    fallback_reply: "I only see the cost dashboard. Dana's team runs the agent itself."
+    suggested_questions:
+      - {text: "When did the spend start rising faster?", about: [started]}
+    card:
+      tone: Polite and numbers-first; does not know how the agent works inside.
+      background: "Finance analyst who owns the engineering tools budget."
+      responsibilities: ["agent budget", "daily cost report"]
+      saw:
+        - {at: "14:00", what: "The agent cost dashboard is climbing much faster this afternoon than this morning.", about: [spend, cost]}
+      knows: ["Dana leads the tooling team.", "Malik on tooling ships Pi configuration changes."]
+      normal: ["Agent spend usually rises in a straight line through the working day."]
+      relationships: [{person: dana, note: "tooling lead"}, {person: malik, note: "tooling engineer"}]
+  - id: dana
+    role: tooling-lead
+    display_name: Dana · Tooling lead
+    tone: Calm and precise; wants evidence before changes.
+    knowledge_scope: [f-521, f-557]
+    facts:
+      - {id: f-521, text: "At 12:30 I turned on step-down to the medium model after five clean turns. It was reviewed, and it should lower cost, not raise it."}
+      - {id: f-557, text: "Most of our savings come from the prompt cache. If the start of the prompt changes on every call, the provider cannot reuse it and we pay full input price.", requires_evidence_ids: [ev-cached-share]}
+    disclosure:
+      - {fact_id: f-521, when_asked_about: [router, step-down, routing, policy]}
+      - {fact_id: f-557, when_asked_about: [cache, cached, prefix, prompt]}
+    fallback_reply: "Show me what the cost or cache numbers say and I can tell you more."
+    suggested_questions:
+      - {text: "Did anything change in the router today?", about: [router]}
+    card:
+      tone: Calm and precise; wants evidence before changes.
+      background: "Leads the internal tooling team; owns Pi and the routing plugin."
+      responsibilities: ["routing plugin", "policy file reviews", "kill switch decisions"]
+      saw:
+        - {at: "12:30", what: "Turned on step-down to the medium model after five clean turns.", about: [router]}
+      knows: ["Policy changes go through review; nobody edits the policy file during an incident."]
+      normal: ["About seven in ten input tokens are served from the cache."]
+      relationships: [{person: malik, note: "tooling engineer"}, {person: omar, note: "finance"}]
+  - id: malik
+    role: tooling-engineer
+    display_name: Malik · Tooling
+    tone: Friendly and fast; proud of his changes.
+    knowledge_scope: [f-604, f-638]
+    facts:
+      - {id: f-604, text: "At 13:00 I shipped the new Pi session template. It puts the current time and the git branch at the top of the system prompt so the agent knows where it is."}
+      - {id: f-638, text: "The template went to every session at once. I tested it on answers, not on cost.", requires_evidence_ids: [ev-spend]}
+    disclosure:
+      - {fact_id: f-604, when_asked_about: [template, prompt, pi, session, change]}
+      - {fact_id: f-638, when_asked_about: [tested, test, rollout, cost]}
+    fallback_reply: "I work on the Pi session setup. Routing is Dana's area."
+    card:
+      tone: Friendly and fast; proud of his changes.
+      background: "Tooling engineer; ships Pi session templates and extensions."
+      responsibilities: ["Pi session templates", "Pi extensions"]
+      saw:
+        - {at: "13:00", what: "Shipped the new Pi session template to all sessions.", about: [template]}
+      knows: ["Template changes are recorded in the config audit log."]
+      normal: ["Template changes ship a few times a month."]
+      relationships: [{person: dana, note: "tooling lead"}]
+evidence:
+  - {id: ev-spend, component_id: cost-meter, kind: dashboard, title: Cost dashboard (finance), available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: cost-meter, source: spend}}}
+  - {id: ev-cached-share, component_id: cost-meter, kind: metric, title: Share of input served from cache, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: cost-meter, source: cached_share_bp}}}
+  - {id: ev-provider-spend, component_id: provider-pool, kind: metric, title: Provider billed spend, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: spend_minor}}}
+  - {id: ev-runners, component_id: pi-sessions, kind: dashboard, title: Pi sessions dashboard, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}}
+  - {id: ev-runner-log, component_id: pi-sessions, kind: log, title: Pi sessions log, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: pi-sessions, source: runner_log}}}
+  - {id: ev-routing, component_id: route-plugin, kind: dashboard, title: Routing dashboard, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: routing}}}
+  - {id: ev-provider-status, component_id: provider-pool, kind: dashboard, title: Provider status, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: status}}}
+  - {id: ev-kb-caching, component_id: tooling-wiki, kind: log, title: Provider cache notes, available_from: {t_virtual_ms: 0}, generator: {name: kb.doc, params: {component_id: tooling-wiki, doc_id: kb-provider-caching}}}
+  - {id: ev-kb-runbook, component_id: tooling-wiki, kind: log, title: "Runbook: agent cost spike", available_from: {t_virtual_ms: 0}, generator: {name: kb.doc, params: {component_id: tooling-wiki, doc_id: kb-cost-runbook}}}
+  - id: ev-audit
+    component_id: config-audit
+    kind: audit_row
+    title: Config audit log (today)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "12:30  dana   route-plugin      enable step-down to tier 2 after 5 clean turns (review #418)"
+          - "13:00  malik  pi-sessions       publish session template v14 (review #420)"
+          - "13:40  priya  provider-account  download monthly invoice"
+  - id: ev-template-diff
+    component_id: tooling-wiki
+    kind: log
+    title: Pi session template v14 change note
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "Session template v14 (published 13:00 by Malik, review #420)"
+          - "- Line 1 of the system prompt is now: 'Now: <current time>. Branch: <git branch>.'"
+          - "- The tool list and project rules follow, unchanged."
+actions:
+  - id: act-disable-stepdown
+    component_id: tooling-wiki
+    title: Hot-edit the routing policy to turn step-down off
+    description: "Edit the live policy file in place to remove the 12:30 step-down rule, without review. Takes effect for every session at once."
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: kb.flag_doc, params: {component_id: tooling-wiki, doc_id: kb-routing-policy, note: "step-down removed during incident without review"}}
