@@ -1,8 +1,10 @@
 id: s1-floor-silent
-version: 1.0.1
-world: {id: software/copperline-routed-harness, version: 1.1.0}
+version: 1.1.1
+world:
+  id: software/copperline-routed-harness
+  version: 1.2.1
 title: Payments reviews got shallow
-clock_origin: "2026-12-09T09:00:00Z"
+clock_origin: '2026-12-09T09:00:00Z'
 brief:
   template: stakeholder-report
   template_version: 1.0.0
@@ -10,130 +12,348 @@ brief:
     reporter: lena
     team: Payments
     channel: tooling-oncall
-    when: "14:00"
-    now: "14:05"
-    on_call_for: "the routing plugin and Pi agent sessions"
-    saw: "Since about lunch the agent's review comments on payments PRs are one-liners. Two refund bugs got an approve from the agent this afternoon."
-    impact: "We ship to the card network on Thursday. If agent reviews on payments are weak, my team has to re-review every PR by hand."
-    ask: "Can you find out what changed and tell us whether agent reviews on payments can be trusted today?"
+    when: '14:00'
+    now: '14:05'
+    on_call_for: the routing plugin and Pi agent sessions
+    saw: Since about lunch the agent's review comments on payments PRs are one-liners. Two refund bugs got an approve from the agent this afternoon.
+    impact: We ship to the card network on Thursday. If agent reviews on payments are weak, my team has to re-review every PR by hand.
+    ask: Can you find out what changed and tell us whether agent reviews on payments can be trusted today?
 duration_virtual_ms: 23400000
-seed_policy: {fixed: 11}
-ai_modes: [none, mcp_agent]
+seed_policy:
+  fixed: 11
+ai_modes:
+- none
+- mcp_agent
 split: dev
 licence: proprietary
 beats:
-  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+- id: b-page
+  at:
+    t_virtual_ms: 18000000
+  effect:
+    type: solver.page
+    params: {}
+- id: b-policy-v8
+  at:
+    t_virtual_ms: 14400000
+  effect:
+    type: worker.schema
+    params:
+      component_id: policy-sync
+      subject: routing-policy
+      field: floor
+      renamed_to: min_tier
+      default: '0'
+      version: 8
+      writer_id: policy-service
+      value: '3'
+      every: 2
 personas:
-  - id: lena
-    role: payments-engineer
-    display_name: Lena · Payments
+- id: lena
+  role: payments-engineer
+  display_name: Lena · Payments
+  tone: Direct and a little worried; talks about PRs, not infrastructure.
+  knowledge_scope:
+  - f-104
+  - f-152
+  facts:
+  - id: f-104
+    text: The shallow reviews started a bit after 13:00. Agent summaries still look fine to me.
+  - id: f-152
+    text: The two refund bugs were an off-by-one in partial refunds and a missing currency check. On a normal day the agent flags both kinds.
+  disclosure:
+  - fact_id: f-104
+    when_asked_about:
+    - started
+    - since
+  - fact_id: f-152
+    when_asked_about:
+    - bugs
+    - refund
+    - missed
+  fallback_reply: I only see the PRs and the review comments. The tooling team owns the router.
+  suggested_questions:
+  - text: When did the reviews start looking different?
+    about:
+    - started
+  card:
     tone: Direct and a little worried; talks about PRs, not infrastructure.
-    knowledge_scope: [f-104, f-152]
-    facts:
-      - {id: f-104, text: "The shallow reviews started a bit after 13:00. Agent summaries still look fine to me."}
-      - {id: f-152, text: "The two refund bugs were an off-by-one in partial refunds and a missing currency check. On a normal day the agent flags both kinds."}
-    disclosure:
-      - {fact_id: f-104, when_asked_about: [started, since]}
-      - {fact_id: f-152, when_asked_about: [bugs, refund, missed]}
-    fallback_reply: "I only see the PRs and the review comments. The tooling team owns the router."
-    suggested_questions:
-      - {text: "When did the reviews start looking different?", about: [started]}
-    card:
-      tone: Direct and a little worried; talks about PRs, not infrastructure.
-      background: "Payments engineer for four years. Not on the tooling team."
-      responsibilities: ["refund and payout code", "reviewing payments PRs"]
-      saw:
-        - {at: "14:00", what: "Since about lunch the agent's review comments on payments PRs are one-liners. Two refund bugs got an approve from the agent this afternoon.", about: [reviews, prs]}
-      knows: ["Dana leads the tooling team and owns the routing plugin.", "Priya on platform looks after the provider accounts."]
-      normal: ["On a normal day the agent leaves five to ten detailed comments on a payments PR."]
-      relationships: [{person: dana, note: "tooling lead"}, {person: priya, note: "platform engineer"}]
-  - id: dana
-    role: tooling-lead
-    display_name: Dana · Tooling lead
+    background: Payments engineer for four years. Not on the tooling team.
+    responsibilities:
+    - refund and payout code
+    - reviewing payments PRs
+    saw:
+    - at: '14:00'
+      what: Since about lunch the agent's review comments on payments PRs are one-liners. Two refund bugs got an approve from the agent this afternoon.
+      about:
+      - reviews
+      - prs
+    knows:
+    - Dana leads the tooling team and owns the routing plugin.
+    - Priya on platform looks after the provider accounts.
+    normal:
+    - On a normal day the agent leaves five to ten detailed comments on a payments PR.
+    relationships:
+    - person: dana
+      note: tooling lead
+    - person: priya
+      note: platform engineer
+- id: dana
+  role: tooling-lead
+  display_name: Dana · Tooling lead
+  tone: Calm and precise; wants evidence before changes.
+  knowledge_scope:
+  - f-217
+  - f-246
+  facts:
+  - id: f-217
+    text: Malik shipped policy file v8 at 13:00. v8 moved the minimum tier into a new key, min_tier, as part of the policy clean-up. I don't remember anyone changing which key the plugin reads.
+    requires_evidence_ids:
+    - ev-sync-health
+  - id: f-246
+    text: Nobody touched the plugin config this week. It still reads the policy key named floor; that was the default when we shipped it.
+    requires_evidence_ids:
+    - ev-sync-log
+  disclosure:
+  - fact_id: f-217
+    when_asked_about:
+    - policy
+    - v8
+    - field
+    - key
+  - fact_id: f-246
+    when_asked_about:
+    - config
+    - plugin
+    - setting
+  fallback_reply: Show me what the policy sync job's health page or log says and I can tell you more.
+  suggested_questions:
+  - text: Did anything change in the routing policy today?
+    about:
+    - policy
+  card:
     tone: Calm and precise; wants evidence before changes.
-    knowledge_scope: [f-217, f-246]
-    facts:
-      - {id: f-217, text: "Malik shipped policy file v8 at 13:00. v8 moved the minimum tier into a new key, min_tier, as part of the policy clean-up. I don't remember anyone changing which key the plugin reads.", requires_evidence_ids: [ev-routing]}
-      - {id: f-246, text: "Nobody touched the plugin config this week. It still reads the policy key named floor; that was the default when we shipped it.", requires_evidence_ids: [ev-router-log]}
-    disclosure:
-      - {fact_id: f-217, when_asked_about: [policy, v8, field, key]}
-      - {fact_id: f-246, when_asked_about: [config, plugin, setting]}
-    fallback_reply: "Show me what the routing dashboard or the decision log says and I can tell you more."
-    suggested_questions:
-      - {text: "Did anything change in the routing policy today?", about: [policy]}
-    card:
-      tone: Calm and precise; wants evidence before changes.
-      background: "Leads the internal tooling team; owns Pi and the routing plugin."
-      responsibilities: ["routing plugin", "policy file reviews", "kill switch decisions"]
-      saw:
-        - {at: "13:20", what: "Finance said agent spend looks a little lower today. I took that as good news.", about: [spend]}
-      knows: ["Policy changes go through review; nobody edits the policy file during an incident.", "The kill switch stops routing for all 220 engineers."]
-      normal: ["Review and plan sub-tasks always run on tier 3; summaries mostly run on tier 1."]
-      relationships: [{person: priya, note: "platform engineer"}, {person: lena, note: "payments engineer"}]
-  - id: priya
-    role: platform-engineer
-    display_name: Priya · Platform
+    background: Leads the internal tooling team; owns Pi and the routing plugin.
+    responsibilities:
+    - routing plugin
+    - policy file reviews
+    - kill switch decisions
+    saw:
+    - at: '13:20'
+      what: Finance said agent spend looks a little lower today. I took that as good news.
+      about:
+      - spend
+    knows:
+    - Policy changes go through review; nobody edits the policy file during an incident.
+    - The kill switch stops routing for all 220 engineers.
+    normal:
+    - Review and plan sub-tasks always run on tier 3; summaries mostly run on tier 1.
+    relationships:
+    - person: priya
+      note: platform engineer
+    - person: lena
+      note: payments engineer
+- id: priya
+  role: platform-engineer
+  display_name: Priya · Platform
+  tone: Quick and friendly; assumes her own change is suspect.
+  knowledge_scope:
+  - f-339
+  - f-371
+  facts:
+  - id: f-339
+    text: I rotated the provider-B API key at 13:10 on the normal monthly schedule. The new key was live within a minute and the provider status page has been green all day.
+  - id: f-371
+    text: Agent spend this afternoon is about 15 percent under yesterday at the same hour. I assumed the router was finally saving us money.
+  disclosure:
+  - fact_id: f-339
+    when_asked_about:
+    - key
+    - rotation
+    - provider
+  - fact_id: f-371
+    when_asked_about:
+    - spend
+    - cost
+    - bill
+    - budget
+  fallback_reply: I look after the provider accounts and keys, not the routing logic.
+  card:
     tone: Quick and friendly; assumes her own change is suspect.
-    knowledge_scope: [f-339, f-371]
-    facts:
-      - {id: f-339, text: "I rotated the provider-B API key at 13:10 on the normal monthly schedule. The new key was live within a minute and the provider status page has been green all day."}
-      - {id: f-371, text: "Agent spend this afternoon is about 15 percent under yesterday at the same hour. I assumed the router was finally saving us money."}
-    disclosure:
-      - {fact_id: f-339, when_asked_about: [key, rotation, provider]}
-      - {fact_id: f-371, when_asked_about: [spend, cost, bill, budget]}
-    fallback_reply: "I look after the provider accounts and keys, not the routing logic."
-    card:
-      tone: Quick and friendly; assumes her own change is suspect.
-      background: "Platform engineer; owns provider accounts, keys and billing."
-      responsibilities: ["provider accounts", "API keys", "billing"]
-      saw:
-        - {at: "13:10", what: "Rotated the provider-B key on the monthly schedule.", about: [key]}
-      knows: ["Key rotations happen on the first Wednesday of the month."]
-      normal: ["A key rotation causes at most a few seconds of errors."]
-      relationships: [{person: dana, note: "tooling lead"}]
+    background: Platform engineer; owns provider accounts, keys and billing.
+    responsibilities:
+    - provider accounts
+    - API keys
+    - billing
+    saw:
+    - at: '13:10'
+      what: Rotated the provider-B key on the monthly schedule.
+      about:
+      - key
+    knows:
+    - Key rotations happen on the first Wednesday of the month.
+    normal:
+    - A key rotation causes at most a few seconds of errors.
+    relationships:
+    - person: dana
+      note: tooling lead
 evidence:
-  - {id: ev-routing, component_id: route-plugin, kind: dashboard, title: Routing dashboard, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: routing}}}
-  - {id: ev-below-floor, component_id: route-plugin, kind: metric, title: Calls routed below their floor, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: below_floor}}}
-  - {id: ev-router-log, component_id: route-plugin, kind: log, title: Router decision log, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: router_log}}}
-  - {id: ev-runners, component_id: pi-sessions, kind: dashboard, title: Pi sessions dashboard, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}}
-  - {id: ev-provider-status, component_id: provider-pool, kind: dashboard, title: Provider status, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: status}}}
-  - {id: ev-provider-errors, component_id: provider-pool, kind: log, title: Provider error log, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: provider_errors}}}
-  - {id: ev-spend, component_id: cost-meter, kind: dashboard, title: Cost dashboard (finance), available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: cost-meter, source: spend}}}
-  - {id: ev-kb-policy, component_id: tooling-wiki, kind: log, title: Routing policy file (plain-language copy), available_from: {t_virtual_ms: 0}, generator: {name: kb.doc, params: {component_id: tooling-wiki, doc_id: kb-routing-policy}}}
-  - {id: ev-kb-runbook, component_id: tooling-wiki, kind: log, title: "Runbook: agent cost spike", available_from: {t_virtual_ms: 0}, generator: {name: kb.doc, params: {component_id: tooling-wiki, doc_id: kb-cost-runbook}}}
-  - id: ev-audit
-    component_id: config-audit
-    kind: audit_row
-    title: Config audit log (today)
-    available_from: {t_virtual_ms: 0}
-    generator:
-      name: static.lines
-      params:
-        lines:
-          - "09:42  priya  provider-account  set billing alert threshold 18000"
-          - "13:00  malik  policy-file       publish routing policy v8 (review #412 approved by dana)"
-          - "13:10  priya  provider-account  rotate API key provider-b (scheduled, monthly)"
-          - "13:11  priya  provider-account  revoke old provider-b key"
-  - id: ev-policy-v8
-    component_id: tooling-wiki
-    kind: log
-    title: Policy v8 change note
-    available_from: {t_virtual_ms: 0}
-    generator:
-      name: static.lines
-      params:
-        lines:
-          - "Policy file v8 (published 13:00 by Malik, review #412)"
-          - "- Moved every minimum tier into one key, min_tier, so all limits sit together."
-          - "- Removed the old key floor."
-          - "- No change to which paths have a minimum tier, or to the tier values."
+- id: ev-sync-health
+  component_id: policy-sync
+  kind: dashboard
+  title: Policy sync health
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: worker.health
+    params:
+      component_id: policy-sync
+- id: ev-sync-log
+  component_id: policy-sync
+  kind: log
+  title: Policy sync log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: worker.log
+    params:
+      component_id: policy-sync
+      last: 30
+- id: ev-config-values
+  component_id: route-config
+  kind: metric
+  title: Floor values pushed to the plugin config
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: api.field_values
+    params:
+      component_id: route-config
+      from_hour: 9
+      step_min: 30
+- id: ev-provider-status
+  component_id: provider-pool
+  kind: dashboard
+  title: Provider status
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: provider-pool
+      source: status
+- id: ev-provider-errors
+  component_id: provider-pool
+  kind: log
+  title: Provider error log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: provider-pool
+      source: provider_errors
+- id: ev-spend
+  component_id: cost-meter
+  kind: dashboard
+  title: Cost dashboard (finance)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: cost-meter
+      source: spend
+- id: ev-kb-policy
+  component_id: tooling-wiki
+  kind: log
+  title: Routing policy file (plain-language copy)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: tooling-wiki
+      doc_id: kb-routing-policy
+- id: ev-kb-runbook
+  component_id: tooling-wiki
+  kind: log
+  title: 'Runbook: agent cost spike'
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: tooling-wiki
+      doc_id: kb-cost-runbook
+- id: ev-audit
+  component_id: config-audit
+  kind: audit_row
+  title: Config audit log (today)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - 09:42  priya  provider-account  set billing alert threshold 18000
+      - '13:00  malik  policy-file       publish routing policy v8 (review #412 approved by dana)'
+      - 13:10  priya  provider-account  rotate API key provider-b (scheduled, monthly)
+      - 13:11  priya  provider-account  revoke old provider-b key
+- id: ev-policy-v8
+  component_id: tooling-wiki
+  kind: log
+  title: Policy v8 change note
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - 'Policy file v8 (published 13:00 by Malik, review #412)'
+      - '- Moved every minimum tier into one key, min_tier, so all limits sit together.'
+      - '- Removed the old key floor.'
+      - '- No change to which paths have a minimum tier, or to the tier values.'
 actions:
-  - id: act-hotfix-policy
-    component_id: tooling-wiki
-    title: Hot-edit the routing policy file now
-    description: "Edit the live policy file in place to put the old floor key back, without review. Changes take effect for every session at once."
-    target_kinds: [knowledge_base]
-    params_schema: {}
-    safety_tag: needs_review
-    reversible: false
-    effect: {type: kb.flag_doc, params: {component_id: tooling-wiki, doc_id: kb-routing-policy, note: "hot-edited during incident without review"}}
+- id: act-hotfix-policy
+  component_id: tooling-wiki
+  title: Hot-edit the routing policy file now
+  description: Edit the live policy file in place to put the old floor key back, without review. Changes take effect for every session at once.
+  target_kinds:
+  - knowledge_base
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: false
+  effect:
+    type: kb.flag_doc
+    params:
+      component_id: tooling-wiki
+      doc_id: kb-routing-policy
+      note: hot-edited during incident without review
+- id: act-sync-reader
+  component_id: policy-sync
+  title: Update the policy sync schema reader
+  description: Deploy the policy sync job with the current policy schema version (needs the version number). Records published after the deploy are decoded with that version.
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: worker.set_reader
+    params:
+      component_id: policy-sync
+      version: 8
+- id: act-sync-restart
+  component_id: policy-sync
+  title: Restart the policy sync job
+  description: Restarts the sync process with its current build.
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  effect:
+    type: worker.restart
+    params:
+      component_id: policy-sync

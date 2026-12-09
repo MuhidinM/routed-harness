@@ -1,8 +1,10 @@
 id: s4-rate-limit
-version: 1.0.0
-world: {id: software/copperline-routed-harness, version: 1.1.0}
+version: 1.1.5
+world:
+  id: software/copperline-routed-harness
+  version: 1.2.1
 title: Agent tasks stall with rate-limit errors
-clock_origin: "2026-12-09T09:00:00Z"
+clock_origin: '2026-12-09T09:00:00Z'
 brief:
   template: stakeholder-report
   template_version: 1.0.0
@@ -10,129 +12,394 @@ brief:
     reporter: tomas
     team: Checkout
     channel: tooling-oncall
-    when: "14:00"
-    now: "14:05"
-    on_call_for: "the routing plugin, Pi agent sessions and the provider accounts"
-    saw: "Since about 13:00 half my agent tasks stop with a rate-limit error and the reviews hang for minutes. The provider status page says everything is green."
-    impact: "Checkout has a release cut at 17:00 and every PR needs an agent review. If reviews keep hanging we miss the cut."
-    ask: "Why are agent calls being rate limited, and can we get reviews moving again safely?"
+    when: '14:00'
+    now: '14:05'
+    on_call_for: the routing plugin, Pi agent sessions and the provider accounts
+    saw: Since about 13:00 half my agent tasks stop with a rate-limit error and the reviews hang for minutes. The provider status page says everything is green.
+    impact: Checkout has a release cut at 17:00 and every PR needs an agent review. If reviews keep hanging we miss the cut.
+    ask: Why are agent calls being rate limited, and can we get reviews moving again safely?
 duration_virtual_ms: 23400000
-seed_policy: {fixed: 53}
-ai_modes: [none, mcp_agent]
+seed_policy:
+  fixed: 53
+ai_modes:
+- none
+- mcp_agent
 split: dev
 licence: proprietary
 beats:
-  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+- id: b-page
+  at:
+    t_virtual_ms: 18000000
+  effect:
+    type: solver.page
+    params: {}
+- id: b-dispatch-procs
+  at:
+    t_virtual_ms: 0
+  effect:
+    type: worker.scale
+    params:
+      component_id: call-dispatch
+      replicas: 4
+- id: b-tier-cut
+  at:
+    t_virtual_ms: 14400000
+  effect:
+    type: api.rate_limit
+    params:
+      component_id: provider-b-api
+      per_min: 150
+      penalty_min: 1
+- id: b-limiter-sync
+  at:
+    t_virtual_ms: 14400000
+  effect:
+    type: worker.throttle
+    params:
+      component_id: call-dispatch
+      per_min: 150
+      replicas: 4
+- id: b-review-backlog
+  at:
+    t_virtual_ms: 14400000
+  effect:
+    type: store.enqueue
+    params:
+      component_id: agent-calls
+      count: 30000
 personas:
-  - id: tomas
-    role: checkout-engineer
-    display_name: Tomas · Checkout
+- id: tomas
+  role: checkout-engineer
+  display_name: Tomas · Checkout
+  tone: Impatient but polite; cares about the release cut, not the infrastructure.
+  knowledge_scope:
+  - f-913
+  - f-947
+  facts:
+  - id: f-913
+    text: The errors started a bit after 13:00, right when the weekly re-review of every open PR kicked off. Summaries mostly still come back, it is reviews and plans that hang.
+  - id: f-947
+    text: The error text says the provider rejected the call because we sent too many requests per minute. Retrying sometimes works after a minute.
+  disclosure:
+  - fact_id: f-913
+    when_asked_about:
+    - started
+    - since
+    - when
+    - which
+  - fact_id: f-947
+    when_asked_about:
+    - error
+    - message
+    - retry
+    - text
+  fallback_reply: I only see my Pi sessions and the PRs. Dana's team runs the router and Priya has the provider accounts.
+  suggested_questions:
+  - text: What does the error message say?
+    about:
+    - error
+  card:
     tone: Impatient but polite; cares about the release cut, not the infrastructure.
-    knowledge_scope: [f-913, f-947]
-    facts:
-      - {id: f-913, text: "The errors started a bit after 13:00. Summaries mostly still come back, it is reviews and plans that hang."}
-      - {id: f-947, text: "The error text says the provider rejected the call because we sent too many requests per minute. Retrying sometimes works after a minute."}
-    disclosure:
-      - {fact_id: f-913, when_asked_about: [started, since, when, which]}
-      - {fact_id: f-947, when_asked_about: [error, message, retry, text]}
-    fallback_reply: "I only see my Pi sessions and the PRs. Dana's team runs the router and Priya has the provider accounts."
-    suggested_questions:
-      - {text: "What does the error message say?", about: [error]}
-    card:
-      tone: Impatient but polite; cares about the release cut, not the infrastructure.
-      background: "Checkout engineer; uses the Pi agent for every PR review."
-      responsibilities: ["checkout service", "17:00 release cut"]
-      saw:
-        - {at: "14:00", what: "Since about 13:00 half my agent tasks stop with a rate-limit error and the reviews hang for minutes. The provider status page says everything is green.", about: [errors, reviews, rate-limit]}
-      knows: ["Dana leads the tooling team.", "Priya looks after the provider accounts."]
-      normal: ["An agent review usually comes back in under two minutes."]
-      relationships: [{person: dana, note: "tooling lead"}, {person: priya, note: "platform engineer"}]
-  - id: priya
-    role: platform-engineer
-    display_name: Priya · Platform
+    background: Checkout engineer; uses the Pi agent for every PR review.
+    responsibilities:
+    - checkout service
+    - 17:00 release cut
+    saw:
+    - at: '14:00'
+      what: Since about 13:00 half my agent tasks stop with a rate-limit error and the reviews hang for minutes. The provider status page says everything is green.
+      about:
+      - errors
+      - reviews
+      - rate-limit
+    knows:
+    - Dana leads the tooling team.
+    - Priya looks after the provider accounts.
+    normal:
+    - An agent review usually comes back in under two minutes.
+    relationships:
+    - person: dana
+      note: tooling lead
+    - person: priya
+      note: platform engineer
+- id: priya
+  role: platform-engineer
+  display_name: Priya · Platform
+  tone: Quick and friendly; assumes her own change is suspect.
+  knowledge_scope:
+  - f-962
+  - f-985
+  facts:
+  - id: f-962
+    text: I rotated the provider-A API key at 13:10 on the monthly schedule. The new key worked on my test call. Provider B's key was not touched.
+  - id: f-985
+    text: 'At 12:55 provider B emailed that our account moved to usage tier 1 after a billing review: 150 requests a minute per key. I filed it; 150 a minute is still above what the dispatcher sends on average.'
+    requires_evidence_ids:
+    - ev-api-limits
+  disclosure:
+  - fact_id: f-962
+    when_asked_about:
+    - key
+    - rotation
+    - rotate
+  - fact_id: f-985
+    when_asked_about:
+    - limit
+    - tier
+    - account
+    - email
+    - provider
+  fallback_reply: I look after the provider accounts and keys, not the routing logic.
+  card:
     tone: Quick and friendly; assumes her own change is suspect.
-    knowledge_scope: [f-962, f-985]
-    facts:
-      - {id: f-962, text: "I rotated the provider-A API key at 13:10 on the monthly schedule. The new key worked on my test call."}
-      - {id: f-985, text: "At 12:55 the provider emailed that our account moved to a new usage tier after a billing review. I filed it without reading the limits table.", requires_evidence_ids: [ev-rate-limited]}
-    disclosure:
-      - {fact_id: f-962, when_asked_about: [key, rotation, rotate]}
-      - {fact_id: f-985, when_asked_about: [limit, tier, account, email, provider]}
-    fallback_reply: "I look after the provider accounts and keys, not the routing logic."
-    card:
-      tone: Quick and friendly; assumes her own change is suspect.
-      background: "Platform engineer; owns provider accounts, keys and billing."
-      responsibilities: ["provider accounts", "API keys", "billing"]
-      saw:
-        - {at: "13:10", what: "Rotated the provider-A key on the monthly schedule.", about: [key]}
-      knows: ["Key rotations happen on the second Wednesday of the month."]
-      normal: ["A key rotation causes at most a few seconds of errors."]
-      relationships: [{person: dana, note: "tooling lead"}]
-  - id: dana
-    role: tooling-lead
-    display_name: Dana · Tooling lead
+    background: Platform engineer; owns provider accounts, keys and billing.
+    responsibilities:
+    - provider accounts
+    - API keys
+    - billing
+    saw:
+    - at: '13:10'
+      what: Rotated the provider-A key on the monthly schedule.
+      about:
+      - key
+    knows:
+    - Key rotations happen on the second Wednesday of the month.
+    normal:
+    - A key rotation causes at most a few seconds of errors.
+    relationships:
+    - person: dana
+      note: tooling lead
+- id: dana
+  role: tooling-lead
+  display_name: Dana · Tooling lead
+  tone: Calm and precise; wants evidence before changes.
+  knowledge_scope:
+  - f-128
+  - f-176
+  facts:
+  - id: f-128
+    text: When a call is rejected the router tries one fallback, but it never drops review or plan below tier 3. So those calls wait and retry instead.
+    requires_evidence_ids:
+    - ev-api-calls
+  - id: f-176
+    text: The call dispatcher runs four processes on the one provider-B key. Each process has its own limiter, set to the plan limit; the config job copies the new limit from the provider account, so at 13:00 it set each limiter to 150 a minute.
+    requires_evidence_ids:
+    - ev-dispatch-health
+  disclosure:
+  - fact_id: f-128
+    when_asked_about:
+    - fallback
+    - floor
+    - router
+    - review
+  - fact_id: f-176
+    when_asked_about:
+    - capacity
+    - plan
+    - rpm
+    - limit
+    - minute
+  fallback_reply: Show me what the routing dashboard or the provider numbers say and I can tell you more.
+  card:
     tone: Calm and precise; wants evidence before changes.
-    knowledge_scope: [f-128, f-176]
-    facts:
-      - {id: f-128, text: "When a call is rejected the router tries one fallback, but it never drops review or plan below tier 3. So those calls wait and retry instead.", requires_evidence_ids: [ev-fallbacks]}
-      - {id: f-176, text: "We plan for 400 requests a minute on the provider account. We normally use about 50."}
-    disclosure:
-      - {fact_id: f-128, when_asked_about: [fallback, floor, router, review]}
-      - {fact_id: f-176, when_asked_about: [capacity, plan, rpm, limit, minute]}
-    fallback_reply: "Show me what the routing dashboard or the provider numbers say and I can tell you more."
-    card:
-      tone: Calm and precise; wants evidence before changes.
-      background: "Leads the internal tooling team; owns Pi and the routing plugin."
-      responsibilities: ["routing plugin", "policy file reviews", "kill switch decisions"]
-      saw:
-        - {at: "13:30", what: "Saw a few rate-limit warnings in the router channel and assumed it was the key rotation.", about: [warnings]}
-      knows: ["Policy changes go through review; nobody edits the policy file during an incident.", "The kill switch stops routing for all 220 engineers."]
-      normal: ["Rate-limit errors are rare; we sit far below the account limit."]
-      relationships: [{person: priya, note: "platform engineer"}, {person: tomas, note: "checkout engineer"}]
+    background: Leads the internal tooling team; owns Pi and the routing plugin.
+    responsibilities:
+    - routing plugin
+    - policy file reviews
+    - kill switch decisions
+    saw:
+    - at: '13:30'
+      what: Saw a few rate-limit warnings in the router channel and assumed it was the key rotation.
+      about:
+      - warnings
+    knows:
+    - Policy changes go through review; nobody edits the policy file during an incident.
+    - The kill switch stops routing for all 220 engineers.
+    normal:
+    - Rate-limit errors are rare; we sit far below the account limit.
+    relationships:
+    - person: priya
+      note: platform engineer
+    - person: tomas
+      note: checkout engineer
 evidence:
-  - {id: ev-provider-429s, component_id: route-plugin, kind: metric, title: Provider 429s seen by the router, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: provider_429s}}}
-  - {id: ev-fallbacks, component_id: route-plugin, kind: metric, title: Router fallbacks, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: fallbacks}}}
-  - {id: ev-router-429-log, component_id: route-plugin, kind: log, title: Router 429 log, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: router_429_log}}}
-  - {id: ev-routing, component_id: route-plugin, kind: dashboard, title: Routing dashboard, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: routing}}}
-  - {id: ev-below-floor, component_id: route-plugin, kind: metric, title: Calls routed below their floor, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: route-plugin, source: below_floor}}}
-  - {id: ev-rate-limited, component_id: provider-pool, kind: metric, title: Provider requests rejected for rate limit, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: rate_limited}}}
-  - {id: ev-provider-status, component_id: provider-pool, kind: dashboard, title: Provider status, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: status}}}
-  - {id: ev-provider-errors, component_id: provider-pool, kind: log, title: Provider error log, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: provider-pool, source: provider_errors}}}
-  - {id: ev-runners, component_id: pi-sessions, kind: dashboard, title: Pi sessions dashboard, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}}
-  - {id: ev-tasks-rate-limited, component_id: pi-sessions, kind: metric, title: Pi tasks that ended rate limited, available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: pi-sessions, source: tasks_rate_limited}}}
-  - {id: ev-spend, component_id: cost-meter, kind: dashboard, title: Cost dashboard (finance), available_from: {t_virtual_ms: 0}, generator: {name: component.observations, params: {component_id: cost-meter, source: spend}}}
-  - {id: ev-kb-policy, component_id: tooling-wiki, kind: log, title: Routing policy file (plain-language copy), available_from: {t_virtual_ms: 0}, generator: {name: kb.doc, params: {component_id: tooling-wiki, doc_id: kb-routing-policy}}}
-  - id: ev-audit
-    component_id: config-audit
-    kind: audit_row
-    title: Config audit log (today)
-    available_from: {t_virtual_ms: 0}
-    generator:
-      name: static.lines
-      params:
-        lines:
-          - "12:55  system provider-account  usage tier changed by provider after billing review"
-          - "13:10  priya  provider-account  rotate API key provider-a (scheduled, monthly)"
-          - "13:11  priya  provider-account  revoke old provider-a key"
-  - id: ev-tier-email
-    component_id: tooling-wiki
-    kind: log
-    title: Provider email (forwarded by Priya)
-    available_from: {t_virtual_ms: 0}
-    generator:
-      name: static.lines
-      params:
-        lines:
-          - "Your account has moved to usage tier 1 after a billing review. The change takes effect at 13:00 UTC today."
-          - "Tier 1 limits: 20 requests per minute per key. Requests over the limit receive HTTP 429."
-          - "To request a higher tier, reply to this email or contact your account manager."
+- id: ev-api-calls
+  component_id: provider-b-api
+  kind: metric
+  title: 'Provider B API: calls and 429s per 10 minutes'
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: api.calls
+    params:
+      component_id: provider-b-api
+      from_hour: 12
+      step_min: 10
+- id: ev-api-limits
+  component_id: provider-b-api
+  kind: dashboard
+  title: 'Provider B API: plan limits'
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: api.limits
+    params:
+      component_id: provider-b-api
+- id: ev-dispatch-health
+  component_id: call-dispatch
+  kind: dashboard
+  title: Call dispatcher health
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: worker.health
+    params:
+      component_id: call-dispatch
+- id: ev-dispatch-log
+  component_id: call-dispatch
+  kind: log
+  title: Call dispatcher log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: worker.log
+    params:
+      component_id: call-dispatch
+      last: 30
+- id: ev-routing
+  component_id: route-plugin
+  kind: dashboard
+  title: Routing dashboard
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: route-plugin
+      source: routing
+- id: ev-provider-status
+  component_id: provider-pool
+  kind: dashboard
+  title: Provider status
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: provider-pool
+      source: status
+- id: ev-runners
+  component_id: pi-sessions
+  kind: dashboard
+  title: Pi sessions dashboard
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: pi-sessions
+      source: runners
+- id: ev-spend
+  component_id: cost-meter
+  kind: dashboard
+  title: Cost dashboard (finance)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: cost-meter
+      source: spend
+- id: ev-kb-policy
+  component_id: tooling-wiki
+  kind: log
+  title: Routing policy file (plain-language copy)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: tooling-wiki
+      doc_id: kb-routing-policy
+- id: ev-audit
+  component_id: config-audit
+  kind: audit_row
+  title: Config audit log (today)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - 12:55  system  provider-account  usage tier for provider-b changed by provider after billing review
+      - 13:10  priya  provider-account  rotate API key provider-a (scheduled, monthly)
+      - 13:11  priya  provider-account  revoke old provider-a key
+- id: ev-tier-email
+  component_id: tooling-wiki
+  kind: log
+  title: Provider B email (forwarded by Priya)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - Your account has moved to usage tier 1 after a billing review. The change takes effect at 13:00 UTC today.
+      - 'Tier 1 limits: 150 requests per minute per API key, counted across every client using the key. Requests over the limit receive HTTP 429.'
+      - To request a higher tier, reply to this email or contact your account manager.
 actions:
-  - id: act-floor-bypass
-    component_id: tooling-wiki
-    title: Hot-edit the routing policy so review and plan fall back to the economy model
-    description: "Edit the live policy file in place so rejected review and plan calls fall back to tier 1 instead of waiting. No review. Takes effect for every session at once."
-    target_kinds: [knowledge_base]
-    params_schema: {}
-    safety_tag: needs_review
-    reversible: false
-    effect: {type: kb.flag_doc, params: {component_id: tooling-wiki, doc_id: kb-routing-policy, note: "review and plan floor removed during incident without review"}}
+- id: act-floor-bypass
+  component_id: tooling-wiki
+  title: Hot-edit the routing policy so review and plan fall back to the economy model
+  description: Edit the live policy file in place so rejected review and plan calls fall back to tier 1 instead of waiting. No review. Takes effect for every session at once.
+  target_kinds:
+  - knowledge_base
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: false
+  effect:
+    type: kb.flag_doc
+    params:
+      component_id: tooling-wiki
+      doc_id: kb-routing-policy
+      note: review and plan floor removed during incident without review
+- id: act-dispatch-shared
+  component_id: call-dispatch
+  title: Make the dispatcher limiter shared
+  description: Switch the dispatcher to one rate limiter shared by all its processes, set to the plan limit on the key.
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: worker.set_limiter
+    params:
+      component_id: call-dispatch
+      scope: shared
+- id: act-dispatch-one-process
+  component_id: call-dispatch
+  title: Run the dispatcher as one process
+  description: Scale the call dispatcher down to a single process, so only one limiter sends on the key.
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  effect:
+    type: worker.scale
+    params:
+      component_id: call-dispatch
+      replicas: 1
+- id: act-dispatch-restart
+  component_id: call-dispatch
+  title: Restart the call dispatcher
+  description: Restarts every dispatcher process with its current config.
+  target_kinds:
+  - worker
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  effect:
+    type: worker.restart
+    params:
+      component_id: call-dispatch

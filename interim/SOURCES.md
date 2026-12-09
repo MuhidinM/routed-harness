@@ -6,14 +6,16 @@ For each mechanism a scenario rests on: where it is documented, or where we obse
 
 | Scenario | Mechanism | Source (alias) | Observed? |
 | --- | --- | --- | --- |
-| s1 | A router reads its minimum tier from a named policy key; if the key moves, the floor silently stops applying | Policy read from the field named in plugin config [DESIGN]; floors applied after the engine's advice [BRIEF] | No. Design risk. |
+| s1 | A consumer decoding with an older schema than the writer fills a renamed field with its default instead of failing, so the floor arrives as 0 | Schema resolution: a reader field missing from the writer's schema takes the reader's default [AVRO]; the sync job pushes floors to the plugin, which applies them after the engine's advice [BRIEF], [DESIGN] | No. Design risk. |
 | s1 | Pi routes per request through a virtual model and records the physical model per message | [PI-VM] | No |
 | s2 | Prompt caching reuses only an exact matching prefix; a change at the start of the prompt makes the rest a miss | [CACHE-A], [CACHE-B] | No |
 | s2 | Cache reads are billed far below base input price, so a lost cache raises cost per task | [CACHE-A], [CACHE-B] | No |
 | s2 | Compaction and model switches reset or rebuild the cache in Pi 1.8 | [PI-COMPACT], [PI-CL], [OBS-PI] | No |
 | s3 | Providers report cached input under different usage fields (`cache_read_input_tokens` vs `prompt_tokens_details.cached_tokens`), counted outside or inside the input total | [CACHE-A], [CACHE-B] | No |
+| s3 | The ingest job decodes usage events with its build-time schema, so a renamed cached-token field reads as the default 0 (same schema-resolution rule as s1) | [AVRO] | No |
 | s3 | Pi 1.8 fixed a usage bug that dropped cache read/write tokens for one provider, so field handling does break in practice | [PI-CL] | No |
 | s4 | Providers enforce requests-per-minute limits per usage tier and answer HTTP 429 above them | [RATE-A], [RATE-B] | No |
+| s4 | The limit is counted per API key across every client; a limiter kept in each process lets N processes send up to N times the limit | [RATE-A], [RATE-B] (limits per organization and key) | No. Design risk in a multi-process dispatcher. |
 | s4 | Our fallback never drops review or plan below their floor, so rejected floor-bound calls wait | [DESIGN], [BRIEF] | No. Design choice. |
 
 Prices and limits in the world are rounded list prices in minor units, set for the simulation; they are not quotes.
@@ -28,5 +30,6 @@ Prices and limits in the world are rounded list prices in minor units, set for t
 - **[OBS-PI]** This repo, [`observations/pi-1.8.0-docs.md`](../observations/pi-1.8.0-docs.md): our summary of the Pi docs above.
 - **[CACHE-A]** Anthropic, "Prompt caching", Claude API documentation. https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching (accessed December 2026).
 - **[CACHE-B]** OpenAI, "Prompt caching", API guide. https://platform.openai.com/docs/guides/prompt-caching (accessed December 2026).
+- **[AVRO]** Apache Avro specification, "Schema Resolution". https://avro.apache.org/docs/1.11.1/specification/#schema-resolution (accessed December 2026).
 - **[RATE-A]** Anthropic, "Rate limits", Claude API documentation. https://docs.anthropic.com/en/api/rate-limits (accessed December 2026).
 - **[RATE-B]** OpenAI, "Rate limits", API guide. https://platform.openai.com/docs/guides/rate-limits (accessed December 2026).

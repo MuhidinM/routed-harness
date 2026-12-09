@@ -1,25 +1,30 @@
 # Admission results
 
-World: `software/copperline-routed-harness` 1.1.0 (draft). Exports in [`world/`](world/).
+World: `software/copperline-routed-harness` 1.2.1 (18 components). Exports in [`world/`](world/).
 
-All four scenarios compile and save as drafts with no lint warnings. Admission (the six project checks, including the Oracle check that diagnostic evidence differs from the fault-free world) has **not run yet**. This table is updated when it does.
+Admission runs the six project checks on Sim Hours, including Oracle 5x (the answer key must solve the incident, and diagnostic evidence must differ from the fault-free world) and the do-nothing baseline (the symptom must not clear by itself).
 
-| Scenario | Fault (summarised) | Draft version | Draft hash | Admission | Date passed |
-| --- | --- | --- | --- | --- | --- |
-| `s1-floor-silent` | Policy key renamed; plugin still reads the old key, so review and plan lose their floor | 1.0.1 | `sha256:1b5e8290ac3e12e8c14df34049fbee837bca49084be72d1bc9d78b8ba15385bf` | pending | |
-| `s2-prefix-churn` | Pi session template puts time and branch on line 1; prompt cache stops hitting | 1.0.0 | `sha256:db071f6159e83a6031a2e3d300f93d8fd6d1ab20b2d47e954c14e7b99d880fbe` | pending | |
-| `s3-usage-fields` | Provider API v2 renames the cached-token field; meter prices cached input at full rate | 1.0.0 | `sha256:f386ca18cabfc9f92271fe22d178066d4e94303988e7efba5a2b1e8dac014ec0` | pending | |
-| `s4-rate-limit` | Provider account drops to a 20 rpm tier; floor-bound calls wait and fail | 1.0.0 | `sha256:d6d7f2aa53512540f30c2021de2b596870a7f16711a02464da378f61a3d1b077` | pending | |
+| Scenario | Fault (summarised) | Version | Admission | Date passed |
+| --- | --- | --- | --- | --- |
+| `s1-floor-silent` | Policy v8 renames the floor key; the policy sync job still decodes with schema v7 and pushes floor 0, so review and plan run on tier 1 | 1.1.1 | **admitted** | 2026-12-09 |
+| `s3-usage-fields` | Provider usage API v2 renames the cached-token field; the usage ingest job still decodes v1 and prices cached input at full rate | 1.1.1 | **admitted** | 2026-12-09 |
+| `s4-rate-limit` | Provider B cuts the key to 150 rpm; the call dispatcher's four processes each enforce the limit on their own | 1.1.5 | **admitted** | 2026-12-09 |
+| `s2-prefix-churn` | Pi session template puts time and branch on line 1; prompt cache stops hitting | 1.0.0 | not admitted (fault on a composed component; set aside) | |
 
-## Lint fixes made before saving
+## Failed checks and fixes
 
-| Scenario | Issue | Fix |
-| --- | --- | --- |
-| s1 | Fact ids not opaque; brief missing `now` and `on_call_for` | Opaque ids (`f-104` style); added both fields |
-| s1 | Each persona had one fact (warning) | Second fact per persona; saved as 1.0.1 |
-| s3 | Reporter's `saw` did not cover the brief | Made the card's `saw` match the brief |
-| s3 | Tag with a space (`kill switch`) | `kill-switch` |
-| s4 | Four-digit fact ids read as non-opaque | Three-digit ids |
+| Scenario | Version | Failed check | Cause | Fix |
+| --- | --- | --- | --- | --- |
+| s1 | 1.0.x | `no_symptom_checks` | Fault sat on the composed routing plugin; no grader fix check can observe it | Moved the fault to a built-in worker (policy sync) with a `reader_schema_current` fix check; the plugin shows the effect through evidence |
+| s1 | 1.1.0 | `symptom_not_observed`, `symptom_resolves_itself` | Fault injected before the schema-change beat, so it pinned the reader to the new version | Inject one minute after the 13:00 rename (1.1.1). Admitted |
+| s3 | 1.1.0 | not run | Same injection-order bug as s1, found before checking | Same fix (1.1.1). Admitted |
+| s4 | 1.1.0 | `clean_world_shows_symptom`, `oracle_grade_unexpected` | Demand (40 calls/min) was above the 20 rpm tier, so even a shared limiter broke the limit | Tier set to 60 rpm, above demand (1.1.1) |
+| s4 | 1.1.1 | `oracle_grade_unexpected` | The fix check compares the callers' configured rate with the limit; one shared limiter at the dispatcher's 100/min still exceeded 60, so the oracle's fix never passed | Tier set to 150 rpm: one shared limiter (100) fits, four separate ones (400) do not (1.1.2) |
+| s4 | 1.1.2 | `oracle_grade_unexpected` | The shared limiter alone still did not satisfy `callers_within_rate_limit`; the check appears to count every running process | Added a second fix step: the oracle also runs the dispatcher as one process (`worker.scale` to 1), so one caller at 100/min sits under 150 (1.1.3) |
+| s4 | 1.1.3 | `symptom_not_in_evidence` | Call volume (40/min) stayed under the limit, so faulty and fault-free runs looked the same | Added a 13:00 backlog of 30,000 review calls (1.1.4) |
+| s4 | 1.1.4 | `symptom_not_in_evidence` | The dispatcher had no limiter configured, so "per process" had nothing to change | Added a 13:00 limiter beat: 150/min on each of 4 processes. Faulty: up to 600/min against a 150 key. Shared: 150/min (1.1.5). Admitted |
+
+This table is updated as each check finishes.
 
 ## What is not in this repo
 
