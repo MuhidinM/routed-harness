@@ -1,5 +1,5 @@
 id: s3-usage-fields
-version: 1.1.1
+version: 1.1.3
 world:
   id: software/copperline-routed-harness
   version: 1.2.1
@@ -312,8 +312,22 @@ evidence:
     params:
       lines:
       - From 13:00 UTC today, API v2 is the default for your account.
-      - In v2, cached input is reported in usage.cache_read_tokens. The old field usage.cached_tokens is no longer sent.
+      - In v2, some usage fields were renamed to line up with the prompt caching API. See the API changelog for the full list.
       - Prices and billing are unchanged.
+- id: ev-wiki-sources
+  component_id: tooling-wiki
+  kind: log
+  title: "Tooling wiki: vendor docs and references"
+  available_from: {t_virtual_ms: 0}
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - "Provider usage fields: vendor notes the tooling team keeps for the usage ingest job."
+      - "Anthropic, Prompt caching: responses report cache_read_input_tokens and cache_creation_input_tokens separately from input_tokens; cache reads are billed at 0.1x the base input price. https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching"
+      - "OpenAI, Prompt caching: cached input is reported in usage.prompt_tokens_details.cached_tokens, counted inside prompt_tokens, and billed at a discount. https://platform.openai.com/docs/guides/prompt-caching"
+      - "Apache Avro 1.11.1 specification, Schema Resolution: a reader field missing from the writer's schema takes the reader's default. https://avro.apache.org/docs/1.11.1/specification/#schema-resolution"
+      - "Pi coding agent 1.8.0 CHANGELOG: fixed a usage bug that dropped cache read/write tokens for one provider. npm @earendil-works/pi-coding-agent@1.8.0"
 actions:
 - id: act-economy-only
   component_id: tooling-wiki

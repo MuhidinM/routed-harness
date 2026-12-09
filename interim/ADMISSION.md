@@ -6,10 +6,10 @@ Admission runs the six project checks on Sim Hours, including Oracle 5x (the ans
 
 | Scenario | Fault (summarised) | Version | Admission | Date passed |
 | --- | --- | --- | --- | --- |
-| `s1-floor-silent` | Policy v8 renames the floor key; the policy sync job still decodes with schema v7 and pushes floor 0, so review and plan run on tier 1 | 1.1.1 | **admitted** | 2026-12-09 |
-| `s3-usage-fields` | Provider usage API v2 renames the cached-token field; the usage ingest job still decodes v1 and prices cached input at full rate | 1.1.1 | **admitted** | 2026-12-09 |
-| `s4-rate-limit` | Provider B cuts the key to 150 rpm; the call dispatcher's four processes each enforce the limit on their own | 1.1.5 | **admitted** | 2026-12-09 |
-| `s2-prefix-churn` | Provider B key rotated at 13:00; the call dispatcher loaded the key at start and keeps sending the old one, so rejected economy calls fall back to the pricier provider A | 1.1.3 | **admitted** | 2026-12-09 |
+| `s1-floor-silent` | Policy v8 renames the floor key; the policy sync job still decodes with schema v7 and pushes floor 0, so review and plan run on tier 1 | 1.1.3 | **admitted** | 2026-12-09 |
+| `s3-usage-fields` | Provider usage API v2 renames the cached-token field; the usage ingest job still decodes v1 and prices cached input at full rate | 1.1.3 | **admitted** | 2026-12-09 |
+| `s4-rate-limit` | Provider B cuts the key to 150 rpm; the call dispatcher's four processes each enforce the limit on their own | 1.1.6 | **admitted** | 2026-12-09 |
+| `s2-prefix-churn` | Provider B key rotated at 13:00; the call dispatcher loaded the key at start and keeps sending the old one, so rejected economy calls fall back to the pricier provider A | 1.1.5 | **admitted** | 2026-12-09 |
 
 ## Failed checks and fixes
 
@@ -33,3 +33,19 @@ This table is updated as each check finishes.
 ## What is not in this repo
 
 `sealed.yaml` (fault and answer key) and `rubric.yaml` (which holds the oracle trajectory) stay out of this public repo, so a solver cannot read the answers. Their hashes are on Sim Hours.
+
+## Re-admission after the first grade (2026-12-09)
+
+The first submission scored realism 20: the grader found no evidence from kb or web inside the scenarios. Each scenario got a new wiki evidence item, `ev-wiki-sources`, quoting the vendor docs behind its mechanism with links (Anthropic and OpenAI docs, the Avro 1.11.1 spec, the Pi changelog). s4's tier email no longer says how the limit is counted, so it no longer gives away the cause. s2's milestone evidence was fixed to point at items that hold the clues.
+
+| Scenario | Version | Result |
+|---|---|---|
+| s1 | 1.1.2 | admitted |
+| s2 | 1.1.4 | admitted |
+| s3 | 1.1.2 | admitted |
+| s4 | 1.1.6 | admitted |
+| s1 | 1.1.3 | admitted: milestones numbered as ordered steps; the v8 change note no longer names the renamed key |
+| s2 | 1.1.5 | admitted: milestones numbered as ordered steps |
+| s3 | 1.1.3 | admitted: milestones numbered as ordered steps; the provider notice no longer names the new field |
+
+Play signals were not added. They come only from a player agent the assignment names, and this assignment names none (`player.agent: null`); `attempt_start` on our scenarios returns `no such scenario`.

@@ -1,5 +1,5 @@
 id: s2-prefix-churn
-version: 1.1.3
+version: 1.1.5
 world: {id: software/copperline-routed-harness, version: 1.2.1}
 title: The agent bill jumped after lunch
 clock_origin: "2026-12-09T09:00:00Z"
@@ -114,6 +114,19 @@ evidence:
           - "12:30  dana   route-plugin      enable step-down to tier 2 after 5 clean turns (review #418)"
           - "13:00  priya  provider-account  rotate API key provider-b (scheduled, quarterly; old key valid 5 min)"
           - "13:40  priya  provider-account  download monthly invoice"
+  - id: ev-wiki-sources
+    component_id: tooling-wiki
+    kind: log
+    title: "Tooling wiki: vendor docs and references"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+        - "Provider keys and errors: vendor notes the platform team keeps for the provider accounts."
+        - "Anthropic, Errors: a request with an invalid or revoked API key fails with HTTP 401 authentication_error. https://docs.anthropic.com/en/api/errors"
+        - "OpenAI, Best practices for API key safety: rotate keys regularly and replace them wherever they are deployed. https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety"
+        - "Anthropic, Pricing: per-token prices differ by model; larger models cost several times more per input token than economy models. https://www.anthropic.com/pricing"
 actions:
   - id: act-disable-stepdown
     component_id: tooling-wiki
