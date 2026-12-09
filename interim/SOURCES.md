@@ -8,9 +8,9 @@ For each mechanism a scenario rests on: where it is documented, or where we obse
 | --- | --- | --- | --- |
 | s1 | A consumer decoding with an older schema than the writer fills a renamed field with its default instead of failing, so the floor arrives as 0 | Schema resolution: a reader field missing from the writer's schema takes the reader's default [AVRO]; the sync job pushes floors to the plugin, which applies them after the engine's advice [BRIEF], [DESIGN] | No. Design risk. |
 | s1 | Pi routes per request through a virtual model and records the physical model per message | [PI-VM] | No |
-| s2 | Prompt caching reuses only an exact matching prefix; a change at the start of the prompt makes the rest a miss | [CACHE-A], [CACHE-B] | No |
-| s2 | Cache reads are billed far below base input price, so a lost cache raises cost per task | [CACHE-A], [CACHE-B] | No |
-| s2 | Compaction and model switches reset or rebuild the cache in Pi 1.8 | [PI-COMPACT], [PI-CL], [OBS-PI] | No |
+| s2 | A rotated or revoked API key is rejected with an authentication error (HTTP 401); a client must present the current key | [ERR-A], [RATE-B] (keys per organization) | No |
+| s2 | A process that reads its credentials only at start keeps the old key after a rotation until it restarts | [DESIGN] (dispatcher loads config at process start) | No. Design risk in a long-running dispatcher. |
+| s2 | Our fallback sends a rejected call one tier up, so auth failures on the cheap provider show up as higher cost per task, not as errors | [DESIGN], [BRIEF] | No. Design choice. |
 | s3 | Providers report cached input under different usage fields (`cache_read_input_tokens` vs `prompt_tokens_details.cached_tokens`), counted outside or inside the input total | [CACHE-A], [CACHE-B] | No |
 | s3 | The ingest job decodes usage events with its build-time schema, so a renamed cached-token field reads as the default 0 (same schema-resolution rule as s1) | [AVRO] | No |
 | s3 | Pi 1.8 fixed a usage bug that dropped cache read/write tokens for one provider, so field handling does break in practice | [PI-CL] | No |
@@ -31,5 +31,6 @@ Prices and limits in the world are rounded list prices in minor units, set for t
 - **[CACHE-A]** Anthropic, "Prompt caching", Claude API documentation. https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching (accessed December 2026).
 - **[CACHE-B]** OpenAI, "Prompt caching", API guide. https://platform.openai.com/docs/guides/prompt-caching (accessed December 2026).
 - **[AVRO]** Apache Avro specification, "Schema Resolution". https://avro.apache.org/docs/1.11.1/specification/#schema-resolution (accessed December 2026).
+- **[ERR-A]** Anthropic, "Errors", Claude API documentation (`authentication_error`, HTTP 401). https://docs.anthropic.com/en/api/errors (accessed December 2026).
 - **[RATE-A]** Anthropic, "Rate limits", Claude API documentation. https://docs.anthropic.com/en/api/rate-limits (accessed December 2026).
 - **[RATE-B]** OpenAI, "Rate limits", API guide. https://platform.openai.com/docs/guides/rate-limits (accessed December 2026).

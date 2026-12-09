@@ -9,7 +9,7 @@ Admission runs the six project checks on Sim Hours, including Oracle 5x (the ans
 | `s1-floor-silent` | Policy v8 renames the floor key; the policy sync job still decodes with schema v7 and pushes floor 0, so review and plan run on tier 1 | 1.1.1 | **admitted** | 2026-12-09 |
 | `s3-usage-fields` | Provider usage API v2 renames the cached-token field; the usage ingest job still decodes v1 and prices cached input at full rate | 1.1.1 | **admitted** | 2026-12-09 |
 | `s4-rate-limit` | Provider B cuts the key to 150 rpm; the call dispatcher's four processes each enforce the limit on their own | 1.1.5 | **admitted** | 2026-12-09 |
-| `s2-prefix-churn` | Pi session template puts time and branch on line 1; prompt cache stops hitting | 1.0.0 | not admitted (fault on a composed component; set aside) | |
+| `s2-prefix-churn` | Provider B key rotated at 13:00; the call dispatcher loaded the key at start and keeps sending the old one, so rejected economy calls fall back to the pricier provider A | 1.1.3 | **admitted** | 2026-12-09 |
 
 ## Failed checks and fixes
 
@@ -23,6 +23,10 @@ Admission runs the six project checks on Sim Hours, including Oracle 5x (the ans
 | s4 | 1.1.2 | `oracle_grade_unexpected` | The shared limiter alone still did not satisfy `callers_within_rate_limit`; the check appears to count every running process | Added a second fix step: the oracle also runs the dispatcher as one process (`worker.scale` to 1), so one caller at 100/min sits under 150 (1.1.3) |
 | s4 | 1.1.3 | `symptom_not_in_evidence` | Call volume (40/min) stayed under the limit, so faulty and fault-free runs looked the same | Added a 13:00 backlog of 30,000 review calls (1.1.4) |
 | s4 | 1.1.4 | `symptom_not_in_evidence` | The dispatcher had no limiter configured, so "per process" had nothing to change | Added a 13:00 limiter beat: 150/min on each of 4 processes. Faulty: up to 600/min against a 150 key. Shared: 150/min (1.1.5). Admitted |
+| s2 | 1.0.0 | `no_symptom_checks` | Fault (prompt-prefix churn) sat on the composed Pi sessions component; no grader fix check can observe it | Changed the mechanism to a stale credential on the built-in call dispatcher after a 13:00 key rotation, with a `deliveries_complete` fix check on provider B (1.1.0) |
+| s2 | 1.1.0 | `oracle_call_refused` | One 50-minute wait in the oracle trajectory was refused | Split into 20-minute waits (1.1.1) |
+| s2 | 1.1.1 | `symptom_not_observed` | The fix check allowed calls up to 60 minutes old; at the 14:00 page the oldest stuck call was younger, so the check already passed | Window cut to 15 minutes; oracle waits 60 minutes after the restart (1.1.2) |
+| s2 | 1.1.2 | `symptom_not_observed` | Fault injected at 13:01, after the 13:00 rotation, so the dispatcher had already picked up the new key | Inject at 12:59, before the rotation (1.1.3). Admitted |
 
 This table is updated as each check finishes.
 
