@@ -1,0 +1,5 @@
+{
+  "cacheWarming": "off",
+  "retry": { "enabled": true, "maxRetries": 6, "baseDelayMs": 2000 },
+  "notices": { "cacheMisses": true, "reasoningDrops": true, "compactionCosts": true }
+}

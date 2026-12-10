@@ -1,0 +1,113 @@
+{
+  "version": "0.2.0",
+  "updated": "2026-12-10",
+  "pricesChecked": "2026-12-10, OpenRouter /api/v1/models (reference prices; we pay $0 on free tiers)",
+  "models": {
+    "strong": {
+      "provider": "google",
+      "id": "gemini-4-hydrogen",
+      "tier": 2,
+      "pricePerMTok": {
+        "input": 1.5,
+        "output": 7.5,
+        "cacheRead": 0.075,
+        "cacheWrite": 0
+      },
+      "cacheLifetimeSec": 300,
+      "fallback": "strong-backup"
+    },
+    "strong-backup": {
+      "provider": "google",
+      "id": "gemini-3.8-flash",
+      "tier": 2,
+      "pricePerMTok": {
+        "input": 0.825,
+        "output": 4.125,
+        "cacheRead": 0.083,
+        "cacheWrite": 0
+      },
+      "cacheLifetimeSec": 300,
+      "fallback": "cheap"
+    },
+    "cheap": {
+      "provider": "nvidia",
+      "id": "nvidia/nemotron-3-ultra-550b-a55b",
+      "tier": 1,
+      "pricePerMTok": {
+        "input": 0.3,
+        "output": 1.2,
+        "cacheRead": 0.06,
+        "cacheWrite": 0
+      },
+      "priceSource": "OpenRouter paid listing of the same model, 2026-12-10; NVIDIA build is free (rate-limited)",
+      "cacheLifetimeSec": 300,
+      "fallback": "cheap-backup"
+    },
+    "cheap-backup": {
+      "provider": "openrouter",
+      "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "referenceId": "nvidia/nemotron-3-ultra-550b-a55b",
+      "tier": 1,
+      "pricePerMTok": {
+        "input": 0.3,
+        "output": 1.2,
+        "cacheRead": 0.06,
+        "cacheWrite": 0
+      },
+      "cacheLifetimeSec": 300,
+      "fallback": "strong"
+    }
+  },
+  "pinnedModel": "strong",
+  "startModel": "cheap",
+  "costCeilingPerTaskUsd": 0.5,
+  "latencyTargetSecPerCall": 60,
+  "floors": [
+    {
+      "name": "payments-and-auth",
+      "pathPattern": "(^|/)(payments|auth|billing|security)(/|$)",
+      "minTier": 2
+    }
+  ],
+  "stepUp": {
+    "failedCommandsInWindow": 2,
+    "failingTestRuns": 2,
+    "sameFileEdits": 3,
+    "turnsWithoutProgress": 6,
+    "window": 8,
+    "minEngineConfidence": 0.6
+  },
+  "stepDown": {
+    "afterTestsPass": true,
+    "quietCallsOnStrong": 6,
+    "onlyWhenSwitchPaysWithinCalls": 4
+  },
+  "noSwitch": {
+    "minCallsBetweenSwitches": 3,
+    "maxSwitchesPerTask": 6,
+    "warmPrefixTokensAbove": 60000
+  },
+  "errors": {
+    "413": "switch-provider",
+    "429": {
+      "backoffSec": [
+        5,
+        20
+      ],
+      "then": "fallback"
+    },
+    "503": {
+      "backoffSec": [
+        5,
+        15
+      ],
+      "then": "fallback"
+    }
+  },
+  "subtasks": {
+    "enabled": true,
+    "defaultModel": "cheap",
+    "maxSpecChars": 6000
+  },
+  "engine": "rules"
+}
