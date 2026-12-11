@@ -1,0 +1,16 @@
+{
+  "task": "smoke8",
+  "policy": "0.3.0",
+  "engine": "rules",
+  "calls": 9,
+  "switches": 1,
+  "modelMix": {
+    "nvidia/thinkingmachines/inkling-2-mini": 7,
+    "nvidia/nvidia/nemotron-3-ultra-550b-a55b": 2
+  },
+  "actualSpendUsd": 0,
+  "referenceCostUsd": 0.002532,
+  "cacheHitRate": 0.6614,
+  "estimatedCostPinnedToA_usd": 0.005479,
+  "estimateNote": "ESTIMATE: the same tokens priced at the pinned model's rates, assuming the same cache hits. Not a measured run."
+}

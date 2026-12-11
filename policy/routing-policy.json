@@ -1,20 +1,22 @@
 {
-  "version": "0.2.0",
-  "updated": "2026-12-10",
-  "pricesChecked": "2026-12-10, OpenRouter /api/v1/models (reference prices; we pay $0 on free tiers)",
+  "version": "0.5.0",
+  "updated": "2026-12-11",
+  "pricesChecked": "2026-12-11, OpenRouter /api/v1/models list prices (reference prices; we pay $0 on free tiers)",
   "models": {
     "strong": {
-      "provider": "google",
-      "id": "gemini-4-hydrogen",
+      "provider": "nvidia",
+      "id": "nvidia/nemotron-3-ultra-550b-a55b",
       "tier": 2,
       "pricePerMTok": {
-        "input": 1.5,
-        "output": 7.5,
-        "cacheRead": 0.075,
+        "input": 0.3,
+        "output": 1.2,
+        "cacheRead": 0.06,
         "cacheWrite": 0
       },
+      "priceSource": "OpenRouter list price, 2026-12-11; NVIDIA build is free (per-minute limit, no daily cap)",
       "cacheLifetimeSec": 300,
-      "fallback": "strong-backup"
+      "fallback": "strong-backup",
+      "cacheBlockTokens": 4384
     },
     "strong-backup": {
       "provider": "google",
@@ -23,38 +25,54 @@
       "pricePerMTok": {
         "input": 0.825,
         "output": 4.125,
-        "cacheRead": 0.083,
+        "cacheRead": 0.0825,
         "cacheWrite": 0
       },
-      "cacheLifetimeSec": 300,
+      "priceSource": "OpenRouter list price, 2026-12-11; Google AI Studio free tier",
+      "cacheLifetimeSec": 0,
       "fallback": "cheap"
     },
     "cheap": {
       "provider": "nvidia",
-      "id": "nvidia/nemotron-3-ultra-550b-a55b",
+      "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
       "tier": 1,
       "pricePerMTok": {
-        "input": 0.3,
-        "output": 1.2,
-        "cacheRead": 0.06,
+        "input": 0.05,
+        "output": 0.16,
+        "cacheRead": 0.01,
         "cacheWrite": 0
       },
-      "priceSource": "OpenRouter paid listing of the same model, 2026-12-10; NVIDIA build is free (rate-limited)",
+      "priceSource": "OpenRouter list price nvidia/nemotron-3.5-lightning, 2026-12-11; NVIDIA build is free (per-minute limit, per-model throttling seen)",
       "cacheLifetimeSec": 300,
       "fallback": "cheap-backup"
     },
     "cheap-backup": {
-      "provider": "openrouter",
-      "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "referenceId": "nvidia/nemotron-3-ultra-550b-a55b",
+      "provider": "nvidia",
+      "id": "thinkingmachines/inkling-2-mini",
       "tier": 1,
       "pricePerMTok": {
-        "input": 0.3,
-        "output": 1.2,
-        "cacheRead": 0.06,
+        "input": 0.06,
+        "output": 0.24,
+        "cacheRead": 0.012,
         "cacheWrite": 0
       },
+      "priceSource": "OpenRouter list price, 2026-12-11; NVIDIA build is free (per-minute limit, no daily cap)",
       "cacheLifetimeSec": 300,
+      "fallback": "cheap-backup-2",
+      "cacheBlockTokens": 128
+    },
+    "cheap-backup-2": {
+      "provider": "google",
+      "id": "gemma-4-26b-a4b-it",
+      "tier": 1,
+      "pricePerMTok": {
+        "input": 0.033,
+        "output": 0.121,
+        "cacheRead": 0.009,
+        "cacheWrite": 0
+      },
+      "priceSource": "OpenRouter list price, 2026-12-11; Google AI Studio free tier",
+      "cacheLifetimeSec": 0,
       "fallback": "strong"
     }
   },
@@ -109,5 +127,8 @@
     "defaultModel": "cheap",
     "maxSpecChars": 6000
   },
-  "engine": "rules"
+  "engine": "rules",
+  "cacheNote": "Measured on NVIDIA build, 2026-12-11: Nemotron 3.5 Lightning reported cache reads on small prompts (block size not yet measured); Inkling 2 Mini caches in 128-token blocks from the second call; Nemotron 3 Ultra caches in 4,384-token blocks, so prompts under ~4.4K tokens never show a cache read. Lifetimes are not published; 300 s is our assumption, checked against traces. cacheLifetimeSec 0 = the route reported cacheRead 0 on every call we made (Gemini 3.8 Flash and Gemma 4 on Google free tier, small prompts only), so the switch-cost model treats it as always cold.",
+  "maxTurnsPerTask": 100,
+  "maxTurnsNote": "Applied to A, B and Best alike through Harbor's max_turns option; NVIDIA build throttled Inkling 2 Mini after about 700 calls on 2026-12-11."
 }

@@ -1,0 +1,9 @@
+{"provider": "nvidia", "model": "thinkingmachines/inkling-2-mini", "stopReason": "toolUse", "durationMs": 18004, "usage": {"input": 61, "cacheRead": 1792, "cacheWrite": 0, "output": 43}, "error": ""}
+{"provider": "nvidia", "model": "thinkingmachines/inkling-2-mini", "stopReason": "toolUse", "durationMs": 4820, "usage": {"input": 19, "cacheRead": 1920, "cacheWrite": 0, "output": 196}, "error": ""}
+{"provider": "nvidia", "model": "thinkingmachines/inkling-2-mini", "stopReason": "toolUse", "durationMs": 1280, "usage": {"input": 105, "cacheRead": 2048, "cacheWrite": 0, "output": 31}, "error": ""}
+{"provider": "nvidia", "model": "thinkingmachines/inkling-2-mini", "stopReason": "toolUse", "durationMs": 2083, "usage": {"input": 179, "cacheRead": 2048, "cacheWrite": 0, "output": 112}, "error": ""}
+{"provider": "nvidia", "model": "thinkingmachines/inkling-2-mini", "stopReason": "toolUse", "durationMs": 1444, "usage": {"input": 181, "cacheRead": 2176, "cacheWrite": 0, "output": 31}, "error": ""}
+{"provider": "nvidia", "model": "thinkingmachines/inkling-2-mini", "stopReason": "toolUse", "durationMs": 2407, "usage": {"input": 127, "cacheRead": 2304, "cacheWrite": 0, "output": 68}, "error": ""}
+{"provider": "nvidia", "model": "thinkingmachines/inkling-2-mini", "stopReason": "toolUse", "durationMs": 5801, "usage": {"input": 234, "cacheRead": 2304, "cacheWrite": 0, "output": 105}, "error": ""}
+{"provider": "nvidia", "model": "nvidia/nemotron-3-ultra-550b-a55b", "stopReason": "toolUse", "durationMs": 2137, "usage": {"input": 2448, "cacheRead": 0, "cacheWrite": 0, "output": 34}, "error": ""}
+{"provider": "nvidia", "model": "nvidia/nemotron-3-ultra-550b-a55b", "stopReason": "stop", "durationMs": 5696, "usage": {"input": 2525, "cacheRead": 0, "cacheWrite": 0, "output": 87}, "error": ""}

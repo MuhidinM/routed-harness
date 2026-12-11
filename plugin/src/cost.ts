@@ -32,7 +32,10 @@ export function estimateNextCall(
 ): CostEstimate {
 	const p = policy.models[model].pricePerMTok;
 	const warm = isWarm(policy, cache, model, now);
-	const cached = warm ? Math.min(cache.lastCall[model]!.promptTokens, prefixTokens) : 0;
+	// Providers cache whole blocks only (measured: Inkling 2 Mini 128 tokens, Nemotron 3 Ultra
+	// 4,384 tokens on NVIDIA build), so the cached part rounds down to a block.
+	const block = policy.models[model].cacheBlockTokens ?? 1;
+	const cached = warm ? Math.floor(Math.min(cache.lastCall[model]!.promptTokens, prefixTokens) / block) * block : 0;
 	const uncached = prefixTokens - cached;
 	const usd = (cached * p.cacheRead + uncached * (p.input + p.cacheWrite)) / M;
 	return { model, cacheWarm: warm, cachedTokens: cached, uncachedTokens: uncached, usd };

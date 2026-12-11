@@ -1,47 +1,80 @@
 # Routed Harness (TRP2 Week 1)
 
-A model-routing plugin for the [Pi coding agent](https://github.com/earendil-works/pi): it picks a model and reasoning effort per LLM call and per sub-task, prices every switch against the warm prompt cache, and logs each decision.
+A model-routing plugin for the [Pi coding agent](https://github.com/earendil-works/pi). It picks a model and reasoning effort for every LLM call and every delegated sub-task, prices each switch against the prompt cache before making it, explains itself through `/route`, and writes one JSONL record per decision.
 
-Client scenario: Copperline (fictional payments company). Brief, interim and final docs are in the TRP2 Week 1 challenge pack.
+Client scenario: Copperline (fictional payments company), from the TRP2 Week 1 brief.
 
-## Status
+| | |
+|---|---|
+| Pi | `@earendil-works/pi-coding-agent@1.8.0` |
+| Harbor | `harbor==0.28.0`, dataset `swe-rebench/swe-rebench-leaderboard` |
+| Agent adapter | Harbor's built-in `pi` adapter, subclassed in [`harbor_agent/routed_pi.py`](harbor_agent/routed_pi.py): `PinnedPi` (A, B) and `RoutedPi` (Best) |
+| Model pool | Nemotron 3 Ultra (strong, A) and Nemotron 3.5 Lightning 30B (cheap, B) on NVIDIA build; Inkling 2 Mini (NVIDIA build), Gemini 3.8 Flash and Gemma 4 26B (Google AI Studio) as backups. All free tiers. Every configuration is capped at 100 turns per task. |
 
-| Part | State |
-| --- | --- |
-| Pi pinned in Docker | `@earendil-works/pi-coding-agent@1.8.0` |
-| Harbor | not installed yet |
-| Plugin | not started |
-| Interim (Sim Hours world + scenarios) | world 1.1.0 and 4 scenarios saved as drafts; Admission pending. See `interim/ADMISSION.md`. Due Wed 20:00 UTC |
+| Document | What it holds |
+|---|---|
+| [POLICY.md](POLICY.md) | The routing rules in plain words ([`policy/routing-policy.json`](policy/routing-policy.json)) |
+| [DESIGN.md](DESIGN.md) | Engines, routing levels, switch-cost model, context integrity |
+| [HELDOUT.md](HELDOUT.md) | The shared held-out task ids, unchanged |
+| [RESULTS.md](RESULTS.md) | A, B and Best on the held-out ids |
+| [FAILURES.md](FAILURES.md), [PREDICTIONS.md](PREDICTIONS.md) | What failed, against what we predicted at the interim |
+| [CLAIMS.md](CLAIMS.md), [KNOWN_GAPS.md](KNOWN_GAPS.md) | What we claim and how sure we are; what we know is missing |
+| [MEMO.md](MEMO.md) | One page for Copperline's VP of Engineering |
 
-## Layout
+## Install the plugin into the pinned Pi
 
-| Path | What it holds |
-| --- | --- |
-| `docker/` | Pinned Pi image. Pi runs only inside this container. |
-| `plugin/` | The routing plugin (policy, engines, switch-cost estimator, `/route`). |
-| `observations/` | What we saw Pi and the providers do, with raw logs. Cited by the interim. |
-| `interim/` | Sim Hours world, scenarios, Admission results, sources. |
-| `PREDICTIONS.md` | One probability per scenario. Frozen at the interim deadline. |
-| `traces/`, `runs/` | Decision records and Harbor outputs (final). |
-
-## Run Pi in the container
-
-Pi has no permission prompts and plugins get full machine access, so it never runs on the host.
+Pi has no permission prompts and plugins get full machine access, so Pi runs only in a container.
 
 ```powershell
 docker build -t routed-harness/pi:1.8.0 docker
 ```
 
 ```powershell
-copy .env.example .env   # then fill in only the provider keys you use
+copy .env.example .env   # then set NVIDIA_API_KEY and GEMINI_API_KEY (OPENROUTER_API_KEY optional)
+```
+
+One command installs the plugin into the pinned Pi and starts a routed session in `./workspace`:
+
+```powershell
+docker run --rm -it --env-file .env -v "${PWD}:/repo:ro" -v "${PWD}/workspace:/work" --entrypoint /repo/scripts/pi-in-container.sh routed-harness/pi:1.8.0 -e /repo/plugin/src/index.ts --model router/auto
+```
+
+`scripts/pi-in-container.sh` copies our Pi settings and `models.json` (which adds Inkling 2 Mini to Pi's built-in NVIDIA provider) into Pi's config directory, then starts Pi. In a session: `/route` explains the last decisions, `/route off` pins Nemotron 3 Ultra, `/route on` resumes. `ROUTER_OFF=1` starts with routing off; `ROUTER_ENGINE=llm` swaps the engine.
+
+## Run a configuration through Harbor on a list of task ids
+
+```powershell
+pip install harbor==0.28.0
 ```
 
 ```powershell
-docker run --rm -it --env-file .env -v "${PWD}/workspace:/work" routed-harness/pi:1.8.0
+python scripts/run_config.py Best --ids HELDOUT.md --jobs runs
 ```
 
-`.env` is git-ignored. Only model-provider keys go in it.
+`A` and `B` in place of `Best` run the pinned baselines. The script reads every `owner__repo-NNN` id in the file and calls `harbor run` with our agent class. Then:
+
+```powershell
+python scripts/results.py runs
+```
+
+collects decision records into `traces/`, joins each task's outcome, and prints the RESULTS.md table from the run files.
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `plugin/src/` | The plugin: `index.ts` (virtual model, `/route`, receipts, sub-task tool), `policy.ts`, `engines.ts`, `cost.ts`, `signals.ts`, `subtask.ts`, `trace.ts` |
+| `policy/` | The policy file |
+| `harbor_agent/` | Harbor agent classes |
+| `scripts/` | Container entry, Harbor runner, results |
+| `runs/` | Harbor output for A, B and Best on the held-out ids |
+| `traces/` | Decision records and receipts for the Best runs |
+| `observations/` | What Pi and the providers actually did, with raw logs |
+| `interim/` | Sim Hours world and scenarios (interim submission) |
+| `tests/` | `setmodel-midrun.ts`: does a model change apply at the next call |
 
 ## Credits
 
-None yet. Any forked code will be listed here with our own parts marked.
+- The sub-task process handling in [`plugin/src/subtask.ts`](plugin/src/subtask.ts) (`runChild`: spawn `pi --mode json -p`, read `message_end` events from stdout) follows Pi's `examples/extensions/subagent` (MIT). The spec format, routing of the child and its tracing are ours.
+- [`harbor_agent/routed_pi.py`](harbor_agent/routed_pi.py) subclasses Harbor's `harbor.agents.installed.pi.Pi` without copying it.
+- Everything else in `plugin/`, `policy/` and `scripts/` is ours. No code was forked from pi-jev-router or any other router.

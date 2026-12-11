@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { usageCost, type CacheState } from "./cost.ts";
+import { estimateNextCall, usageCost, type CacheState } from "./cost.ts";
 import { ENGINES } from "./engines.ts";
 import { decide, loadPolicy, newState, type RouterState } from "./policy.ts";
 import { readSignals } from "./signals.ts";
@@ -45,19 +45,8 @@ export default function routedHarness(pi: ExtensionAPI) {
 	const engine = ENGINES[engineName];
 	if (!engine) throw new Error(`unknown engine ${engineName}; have ${Object.keys(ENGINES).join(", ")}`);
 
-	// NVIDIA build (OpenAI-compatible) serves the cheap model for free, rate-limited per minute.
-	if (process.env.NVIDIA_API_KEY) {
-		pi.registerProvider("nvidia", {
-			name: "NVIDIA build",
-			baseUrl: "https://integrate.api.nvidia.com/v1",
-			apiKey: "$NVIDIA_API_KEY",
-			api: "openai-completions",
-			models: [
-				{ type: "chat", id: "nvidia/nemotron-3-ultra-550b-a55b", name: "Nemotron 3 Ultra (NVIDIA)", reasoning: false, input: ["text"],
-				  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 262_144, maxTokens: 16_384 },
-			],
-		} as any);
-	}
+	// NVIDIA build is a built-in Pi 1.8.0 provider (NVIDIA_API_KEY), so the pinned baselines and
+	// the routed runs reach the same endpoint with the same request format.
 
 	let off = process.env.ROUTER_OFF === "1";
 	let st: RouterState = newState();
@@ -72,6 +61,43 @@ export default function routedHarness(pi: ExtensionAPI) {
 
 	const keyOf = (provider: string, id: string): ModelKey | null =>
 		Object.keys(policy.models).find((k) => policy.models[k].provider === provider && policy.models[k].id === id) ?? null;
+
+	// Receipt totals over every decision of the task (not just the recent ones kept for /route).
+	let stopped = false;
+	const totals = { calls: 0, switches: 0, mix: {} as Record<string, number>, ref: 0, pinnedEst: 0, read: 0, prompt: 0 };
+	function addToTotals(d: Decision) {
+		if (d.switched) totals.switches++;
+		const u = d.usage;
+		if (!u) return;
+		totals.calls += (d as any).childCalls ?? 1; // a sub-task record stands for all its child calls
+		totals.mix[u.model] = (totals.mix[u.model] ?? 0) + 1;
+		const k = keyOf(...(u.model.split(/\/(.+)/) as [string, string])) ?? d.to;
+		totals.ref += usageCost(policy, k, u);
+		totals.read += u.cacheRead;
+		totals.prompt += u.input + u.cacheRead + u.cacheWrite;
+		// Estimate: same tokens on the pinned model. If the pinned route has no cache (lifetime 0 in
+		// the policy, i.e. we never saw it report a cache read), every cached token is billed as input.
+		const A = policy.models[policy.pinnedModel].pricePerMTok;
+		const aRead = policy.models[policy.pinnedModel].cacheLifetimeSec > 0 ? A.cacheRead : A.input;
+		totals.pinnedEst += (u.input * A.input + u.cacheRead * aRead + u.cacheWrite * (A.input + A.cacheWrite) + u.output * A.output) / 1e6;
+	}
+	function writeReceipt(ctx: ExtensionContext) {
+		const receipt = {
+			task,
+			policy: policy.version,
+			engine: off ? "off" : engine.name,
+			calls: totals.calls,
+			switches: totals.switches,
+			modelMix: totals.mix,
+			actualSpendUsd: 0,
+			referenceCostUsd: +totals.ref.toFixed(6),
+			cacheHitRate: totals.prompt ? +(totals.read / totals.prompt).toFixed(4) : 0,
+			estimatedCostPinnedToA_usd: +totals.pinnedEst.toFixed(6),
+			estimateNote: "ESTIMATE: the same tokens priced at the pinned model's rates; cache reads count as full input when the pinned route does not cache. Not a measured run.",
+			costCeilingStop: stopped,
+		};
+		return { receipt, file: tracer(ctx).receipt(task, receipt) };
+	}
 
 	function tracer(ctx: ExtensionContext): TraceWriter {
 		if (!task) task = `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}-${ctx.sessionManager.getSessionId?.() ?? "session"}`;
@@ -204,7 +230,17 @@ export default function routedHarness(pi: ExtensionAPI) {
 			needsContinue = true;
 		}
 		tracer(ctx).write(pending);
+		addToTotals(pending);
 		pending = null;
+		writeReceipt(ctx); // every call, so a task cut off by a timeout still has its receipt
+
+		// Cost ceiling: stop the task once this call took spend (at list prices) past it.
+		if (!off && !stopped && st.spentUsd >= policy.costCeilingPerTaskUsd) {
+			stopped = true;
+			tracer(ctx).write({ type: "cost_ceiling_stop", ts: new Date().toISOString(), task, spentUsd: +st.spentUsd.toFixed(6), ceilingUsd: policy.costCeilingPerTaskUsd });
+			if (ctx.hasUI) ctx.ui.notify(`Router: cost ceiling $${policy.costCeilingPerTaskUsd} reached ($${st.spentUsd.toFixed(4)} at list prices). Stopping the task.`, "warning");
+			ctx.abort();
+		}
 	});
 
 	pi.on("agent_before_settle", async (event: any, ctx) => {
@@ -225,40 +261,9 @@ export default function routedHarness(pi: ExtensionAPI) {
 	});
 
 	pi.on("agent_settled", async (_event, ctx) => {
-		const t = tracer(ctx);
-		const calls = t.recent.filter((d) => d.task === task && d.usage);
-		if (!calls.length) return;
-		const mix: Record<string, number> = {};
-		let ref = 0;
-		let pinnedEst = 0;
-		let read = 0;
-		let prompt = 0;
-		const A = policy.models[policy.pinnedModel].pricePerMTok;
-		for (const d of calls) {
-			const u = d.usage!;
-			mix[u.model] = (mix[u.model] ?? 0) + 1;
-			const k = keyOf(...(u.model.split(/\/(.+)/) as [string, string])) ?? d.to;
-			ref += usageCost(policy, k, u);
-			read += u.cacheRead;
-			prompt += u.input + u.cacheRead + u.cacheWrite;
-			// Estimate: same tokens on the pinned model, assuming it would have cached the same share.
-			pinnedEst += (u.input * A.input + u.cacheRead * A.cacheRead + u.cacheWrite * (A.input + A.cacheWrite) + u.output * A.output) / 1e6;
-		}
-		const receipt = {
-			task,
-			policy: policy.version,
-			engine: off ? "off" : engine.name,
-			calls: calls.length,
-			switches: calls.filter((d) => d.switched).length,
-			modelMix: mix,
-			actualSpendUsd: 0,
-			referenceCostUsd: +ref.toFixed(6),
-			cacheHitRate: prompt ? +(read / prompt).toFixed(4) : 0,
-			estimatedCostPinnedToA_usd: +pinnedEst.toFixed(6),
-			estimateNote: "ESTIMATE: the same tokens priced at the pinned model's rates, assuming the same cache hits. Not a measured run.",
-		};
-		const f = t.receipt(task, receipt);
-		if (ctx.hasUI) ctx.ui.notify(`Route receipt: ${calls.length} calls, ${receipt.switches} switches, ref $${receipt.referenceCostUsd} vs ~$${receipt.estimatedCostPinnedToA_usd} pinned (estimate). ${f}`, "info");
+		if (!totals.calls) return;
+		const { receipt, file } = writeReceipt(ctx);
+		if (ctx.hasUI) ctx.ui.notify(`Route receipt: ${receipt.calls} calls, ${receipt.switches} switches, ref $${receipt.referenceCostUsd} vs ~$${receipt.estimatedCostPinnedToA_usd} pinned (estimate). ${file}`, "info");
 	});
 
 	pi.registerCommand("route", {
@@ -321,6 +326,14 @@ export default function routedHarness(pi: ExtensionAPI) {
 				const r = off ? null : decide(policy, fresh, { lastCall: {}, resetAt: Date.now() }, sig, params.hard ? { ...advice!, tier: 2, confidence: 1 } : advice, "user", undefined, Date.now());
 				const key = off ? policy.pinnedModel : r!.to;
 				const m = policy.models[key];
+				// Price the child's first call before it starts. A fresh context is cold on any model, so
+				// "stay" is the same sub-task on the parent's current model, "switch" is on the chosen one.
+				// Prefix = Pi's own system prompt and tools (~1,700 tokens observed) plus the spec.
+				const cold = { lastCall: {}, resetAt: Date.now() };
+				const childPrefix = 1_700 + Math.ceil(spec.length / 4);
+				const parentKey = st.current ?? policy.startModel;
+				const stayEst = estimateNextCall(policy, cold, parentKey, childPrefix, Date.now());
+				const swEst = key !== parentKey ? estimateNextCall(policy, cold, key, childPrefix, Date.now()) : null;
 				const t0 = Date.now();
 				const child = await runChild(ctx.cwd, `${m.provider}/${m.id}`, spec, signal);
 				const usage = child.calls.reduce((a, c) => ({ input: a.input + c.usage.input, cacheRead: a.cacheRead + c.usage.cacheRead, cacheWrite: a.cacheWrite + c.usage.cacheWrite, output: a.output + c.usage.output }), { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
@@ -328,15 +341,17 @@ export default function routedHarness(pi: ExtensionAPI) {
 				st.spentUsd += usageCost(policy, key, usage);
 				const d: Decision = {
 					ts: new Date(t0).toISOString(), task, call: -1, reason: "subtask", level: "subtask", engine: off ? "off" : engine.name, advice,
-					signals: { ...sig, userText: params.goal.slice(0, 200) }, from: st.current, to: key, effort: r?.effort ?? "medium",
-					rule: off ? "routing-off" : params.hard ? "subtask:caller-marked-hard" : `subtask:${r!.rule}`, switched: st.current !== key,
-					estimates: { stay: null, switch: null, paysBackInCalls: null },
+					signals: { ...sig, userText: params.goal.slice(0, 200) }, from: parentKey, to: key, effort: r?.effort ?? "medium",
+					rule: off ? "routing-off" : params.hard ? "subtask:caller-marked-hard" : `subtask:${r!.rule}`, switched: parentKey !== key,
+					estimates: { stay: stayEst, switch: swEst, paysBackInCalls: swEst ? (swEst.usd <= stayEst.usd ? 0 : null) : null },
 					usage: { ...usage, latencyMs: Date.now() - t0, model: `${m.provider}/${m.id}`, stopReason: child.exitCode === 0 ? "stop" : "error", error: child.error },
 					outcome: null,
 				};
 				(d as any).spec = spec;
 				(d as any).childCalls = child.calls.length;
 				tracer(ctx).write(d);
+				addToTotals(d);
+				writeReceipt(ctx);
 				return {
 					content: [{ type: "text", text: child.text || `Sub-task produced no answer (exit ${child.exitCode}). ${child.error ?? ""}` }],
 					details: { model: d.usage!.model, calls: child.calls.length },

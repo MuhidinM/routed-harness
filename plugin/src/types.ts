@@ -16,6 +16,7 @@ export interface PoolModel {
 	tier: number;
 	pricePerMTok: Prices;
 	cacheLifetimeSec: number;
+	cacheBlockTokens?: number; // the provider caches whole blocks of this many tokens
 	fallback?: ModelKey;
 }
 

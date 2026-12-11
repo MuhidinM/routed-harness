@@ -52,7 +52,7 @@ export function floorTier(p: Policy, s: Signals): { tier: number; name: string |
 
 /** Healthy model for a tier, following fallbacks past models that are cooling down. */
 function modelForTier(p: Policy, st: RouterState, tier: number, now: number, minTier = 0): ModelKey {
-	const start = Object.keys(p.models).find((k) => p.models[k].tier === tier && !k.endsWith("-backup")) ?? p.startModel;
+	const start = Object.keys(p.models).find((k) => p.models[k].tier === tier && !k.includes("-backup")) ?? p.startModel;
 	let k: ModelKey = start;
 	for (let i = 0; i < 4; i++) {
 		// Never fall back below a floor: failing the call is better than breaking the floor.
@@ -85,17 +85,25 @@ export function decide(
 		return { to, effort, rule, stay, switch: sw, paysBackInCalls: payback, backoffMs };
 	};
 
-	// 1. Requests outside the agent loop (compaction summaries) go to the cheap model.
-	if (reason === "direct") return out(p.startModel, "direct-request-to-cheap", "low");
-
 	const floor = floorTier(p, s);
 	const current = st.current ?? p.startModel;
 
-	// 2. Errors. Retries stay on the failed model after a backoff, then move to its fallback.
+	// 1. Requests outside the agent loop (compaction summaries) go to the cheapest model the floor allows.
+	if (reason === "direct") {
+		if (floor.tier > tierOf(p, p.startModel)) return out(modelForTier(p, st, floor.tier, now, floor.tier), `direct-request;floor:${floor.name}`, "low");
+		return out(p.startModel, "direct-request-to-cheap", "low");
+	}
+
+	// 2. Errors. Retries stay on the failed model after a backoff, then move to its fallback,
+	//    never below a floor.
 	if (reason === "retry") {
 		const code = statusOf(failedError);
 		st.consecutiveFailures++;
-		if (code === 413) return out(p.models[current].fallback ?? p.pinnedModel, "error-413-switch-provider");
+		if (code === 413) {
+			let fb = p.models[current].fallback ?? p.pinnedModel;
+			if (tierOf(p, fb) < floor.tier) fb = modelForTier(p, st, floor.tier, now, floor.tier);
+			return out(fb, "error-413-switch-provider");
+		}
 		if (code === 429 || code === 503 || code === 502 || code === 504) {
 			const rule = (p.errors[String(code === 429 ? 429 : 503)] as { backoffSec: number[] }) ?? { backoffSec: [5, 15] };
 			if (st.consecutiveFailures <= rule.backoffSec.length) {
@@ -103,7 +111,7 @@ export function decide(
 			}
 			st.unhealthyUntil[current] = now + 5 * 60_000;
 			let fb = p.models[current].fallback ?? p.startModel;
-			if (tierOf(p, fb) < floor.tier) fb = modelForTier(p, st, floor.tier, now);
+			if (tierOf(p, fb) < floor.tier) fb = modelForTier(p, st, floor.tier, now, floor.tier);
 			return out(fb, `error-${code}-fallback`);
 		}
 		return out(current, "retry-same-model");
@@ -114,7 +122,7 @@ export function decide(
 	if (st.current === null) {
 		const want = Math.max(advice && advice.confidence >= p.stepUp.minEngineConfidence ? advice.tier : 1, floor.tier);
 		const rule = floor.tier > 1 && floor.tier >= want ? `floor:${floor.name}` : want > 1 ? "start-strong:engine" : "start-cheap";
-		return out(modelForTier(p, st, want, now), rule);
+		return out(modelForTier(p, st, want, now, floor.tier), rule);
 	}
 
 	const curTier = tierOf(p, current);
@@ -129,10 +137,12 @@ export function decide(
 	// 5. Floors raise the tier at once, whatever the guards say.
 	if (floor.tier > curTier) return out(modelForTier(p, st, floor.tier, now, floor.tier), `floor:${floor.name}`);
 
-	// 6. Cost ceiling: past it, stay on (or drop to) the cheapest tier the floor allows.
+	// 6. Cost ceiling. The plugin stops the task when a call takes spend past the ceiling
+	//    (index.ts, message_end). If a call still gets here (e.g. a retry in flight), it goes to
+	//    the cheapest tier the floor allows.
 	if (st.spentUsd >= p.costCeilingPerTaskUsd) {
 		const t = Math.max(1, floor.tier);
-		return out(modelForTier(p, st, t, now), "cost-ceiling");
+		return out(modelForTier(p, st, t, now, floor.tier), "cost-ceiling");
 	}
 
 	// 7. No-switch guards.
@@ -155,7 +165,9 @@ export function decide(
 	// 9. Step down when the hard part is over and the switch pays back soon enough.
 	if (curTier >= 2 && !guarded) {
 		const d = p.stepDown;
-		const quiet = s.failedCommands === 0 && s.failingTestRuns === 0 && st.stepUpAt !== null && s.callIndex - st.stepUpAt >= d.quietCallsOnStrong;
+		// Quiet = calls on strong with no step-up signal still active; otherwise stepping down
+		// re-triggers the step-up a few calls later (seen in a dev run: 6 switches by call 37).
+		const quiet = !hit && st.stepUpAt !== null && s.callIndex - st.stepUpAt >= d.quietCallsOnStrong;
 		const why = d.afterTestsPass && s.testsPassedSinceStepUp ? "step-down:tests-pass" : quiet ? "step-down:quiet" : null;
 		const engineWantsStrong = advice && advice.tier >= 2 && advice.confidence >= u.minEngineConfidence;
 		if (why && !engineWantsStrong && floor.tier < 2) {

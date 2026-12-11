@@ -1,0 +1,18 @@
+{
+  "providers": {
+    "nvidia": {
+      "models": [
+        {
+          "id": "thinkingmachines/inkling-2-mini",
+          "name": "Inkling 2 Mini (NVIDIA build)",
+          "api": "openai-completions",
+          "reasoning": false,
+          "input": ["text"],
+          "contextWindow": 1000000,
+          "maxTokens": 65536,
+          "cost": { "input": 0.06, "output": 0.24, "cacheRead": 0.012, "cacheWrite": 0 }
+        }
+      ]
+    }
+  }
+}
