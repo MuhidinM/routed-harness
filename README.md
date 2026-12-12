@@ -68,6 +68,7 @@ Each configuration runs one trial at a time (two at once crashed WSL on our 16 G
 | `plugin/src/` | The plugin: `index.ts` (virtual model, `/route`, receipts, sub-task tool), `policy.ts`, `engines.ts`, `cost.ts`, `signals.ts`, `subtask.ts`, `trace.ts` |
 | `policy/` | The policy file |
 | `harbor_agent/` | Harbor agent classes |
+| `src` | A symbolic link to `plugin/src`, for tools that look for code in `src/`. It is not a copy: the plugin's only code is `plugin/src/`. |
 | `scripts/` | Container entry, Harbor runner (`run_config.py`), results (`results.py`), plain-words explanation of each decision record (`explain_records.py`), policy replay over past records (`replay.ts`) |
 | `runs/` | Harbor output for A, B and Best on the held-out ids |
 | `traces/` | Decision records and receipts for the Best runs |
