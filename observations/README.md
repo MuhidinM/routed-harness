@@ -23,6 +23,7 @@ These are the "behaviour you observed yourself" the interim Realism row asks for
 | `raw/2026-12-12-engine-swap-0.5.2.jsonl` | `tests/engine-swap.ts` on 0.5.2 with the shipped engine request and no `GEMINI_API_KEY`: the `llm` engine fell back to `rules` on every case; case 5 still floors. The confidence-1.00 case is in `-engine-swap-fixed.jsonl` (0.5.0) |
 | `raw/2026-12-12-compaction-live.jsonl`, `raw/2026-12-12-compaction-live-router/` | A container session in Pi's RPC mode (`tests/compaction-rpc.mjs`) through one manual compaction: what Pi reported, and the router's records and receipt |
 | `raw/2026-12-12-route-command.jsonl`, `raw/2026-12-12-route-command-router/` | A container session in Pi's RPC mode (`tests/route-rpc.mjs`): what `/route`, `/route off`, `/route on` print, which model answered each call, and the router's records and receipt |
+| `raw/2026-12-12-route-command-0.5.2.jsonl` | The same session script on 0.5.2 (18:22 UTC): `/route` now gives each rule in plain words with its id in brackets, e.g. "because first call: start on the cheap model [start-cheap]" |
 | `raw/2026-12-12-route-off-env.jsonl` | The same with `ROUTER_OFF=1` from the start |
 | `../runs-aborted/` | Held-out attempts stopped before a result (KNOWN_GAPS 30) |
 
