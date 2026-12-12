@@ -158,12 +158,14 @@ if (!SEARCH_ONLY) {
 	const ctx: any = { cwd: dir, hasUI: false, ui: { notify: () => {} }, abort: () => {}, sessionManager: { getSessionId: () => "p" }, modelRegistry: { find: (provider: string, id: string) => ({ provider, id }) } };
 	const go = (messages: any[]) => vm.route({ messages, reason: "user", signal: new AbortController().signal }, ctx);
 	await go([{ role: "user", content: "Tidy the code." }]); // call 0: no floor, cheap model
-	const onCheap = await h.tool_call({ toolName: "edit", input: { path: "src/payments/fees.py" } });
-	const other = await h.tool_call({ toolName: "edit", input: { path: "src/app.py" } });
+	const routed = { model: { provider: "router", id: "auto" } };
+	const byHand = await h.tool_call({ toolName: "edit", input: { path: "src/payments/fees.py" } }, { model: { provider: "nvidia", id: "x" } }); // a model picked by hand: the router does not judge it
+	const onCheap = await h.tool_call({ toolName: "edit", input: { path: "src/payments/fees.py" } }, routed);
+	const other = await h.tool_call({ toolName: "edit", input: { path: "src/app.py" } }, routed);
 	const r = await go([{ role: "user", content: "Tidy the code." }]); // next call; the blocked path is not even in the messages
-	const onStrong = await h.tool_call({ toolName: "edit", input: { path: "src/payments/fees.py" } });
-	check("main session: a cheap model's edit on a floor path is blocked and the next call runs at the floor; other paths and the strong model are not blocked",
-		onCheap?.block === true && other === undefined && r.model.id.includes("ultra") && onStrong === undefined, { blockedOnCheap: onCheap?.block === true, otherBlocked: other?.block === true, nextModel: r.model.id, blockedOnStrong: onStrong?.block === true });
+	const onStrong = await h.tool_call({ toolName: "edit", input: { path: "src/payments/fees.py" } }, routed);
+	check("main session on router/auto: a cheap model's edit on a floor path is blocked and the next call runs at the floor; other paths, the strong model and a model picked by hand are not blocked",
+		onCheap?.block === true && other === undefined && r.model.id.includes("ultra") && onStrong === undefined && byHand === undefined, { blockedOnCheap: onCheap?.block === true, otherBlocked: other?.block === true, nextModel: r.model.id, blockedOnStrong: onStrong?.block === true, blockedByHand: byHand?.block === true });
 }
 
 // Task text: a path inside a sentence raises the floor (0.5.0 matched only at the very start or after a "/"); a bare word does not.

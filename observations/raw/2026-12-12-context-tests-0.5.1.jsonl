@@ -12,8 +12,9 @@
 {"test":"tests that pass after the compaction count as passing since the step-up (the step-up point moves with the numbers)","pass":true,"testsPassedSinceStepUp":true}
 {"test":"a retry keeps the number of the call it retries","pass":true,"calls":["1:user","1:retry"]}
 {"test":"after an overflow compaction the retried call keeps its number","pass":true,"calls":["0:user","1:continuation","1:retry"]}
+{"test":"after a threshold compaction and a failed call, the retry keeps its number","pass":true,"calls":["0:user","1:continuation","1:retry"]}
 {"test":"switching drops the previous model's thinking; the same model keeps it","pass":true,"blocksSentToUltra":["text"],"blocksSentToLightning":["thinking","text"]}
 {"test":"a sub-task spec has goal, known facts, files and done-when, and nothing else from the parent","pass":true,"sections":["## Goal","## What the parent already knows","## Files to start from","## Done when"],"chars":377}
 {"test":"the spec is capped at subtasks.maxSpecChars","pass":true,"cappedAt":6000}
 {"test":"a sub-task child does not route or rewrite: Pi's own context handling, pinned model","pass":true,"registeredInChild":["tool_call"]}
-{"total":18,"failed":0}
+{"total":19,"failed":0}

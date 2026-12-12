@@ -184,6 +184,26 @@ async function compactionScenario(compact: boolean) {
 	check("after an overflow compaction the retried call keeps its number", recs.length === 3 && recs[2].reason === "retry" && recs[2].call === recs[1].call, { calls: recs.map((r: any) => `${r.call}:${r.reason}`) });
 }
 
+// A threshold compaction runs after route() numbered the call; if that call then fails, Pi retries it
+// (willRetry is false here). The retry still keeps its number.
+{
+	const H = harness("threshold-retry");
+	await H.emit("session_start", {});
+	const a0 = asst(LIGHTNING, 5000, 0, [bash("c1", "ls")]);
+	const m1 = [user("Fix it."), a0, result("c1", "a.py")];
+	await H.route([user("Fix it.")]);
+	await H.emit("message_end", { message: a0 });
+	await H.route(m1, "continuation");
+	await H.route(m1, "direct");
+	await H.emit("message_end", { message: { ...asst(LIGHTNING, 4000, 0), stopReason: "stop" } });
+	await H.emit("session_compact", { reason: "threshold", willRetry: false });
+	await H.emit("message_end", { message: { ...asst(LIGHTNING, 0, 0), stopReason: "error", errorMessage: "503 Service Unavailable" } });
+	await H.route([user("Summary: listed the files.")], "retry");
+	await H.emit("message_end", { message: asst(LIGHTNING, 900, 0) });
+	const recs = H.records().filter((r: any) => r.reason !== "direct");
+	check("after a threshold compaction and a failed call, the retry keeps its number", recs.length === 3 && recs[2].reason === "retry" && recs[2].call === recs[1].call, { calls: recs.map((r: any) => `${r.call}:${r.reason}`) });
+}
+
 // 5. What a switch loses: Pi's own transform drops another model's thinking blocks.
 {
 	const { transformMessages } = await import(PI_AI);

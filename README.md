@@ -66,7 +66,7 @@ Each configuration runs one trial at a time (two at once crashed WSL on our 16 G
 
 | Path | What it holds |
 |---|---|
-| `plugin/src/` | The plugin: `index.ts` (virtual model, `/route`, receipts, sub-task tool, floor guards), `policy.ts`, `validate.ts` (policy file check, 0.5.1), `engines.ts`, `cost.ts`, `signals.ts`, `subtask.ts`, `trace.ts` |
+| `plugin/src/` | The plugin: `index.ts` (virtual model, `/route`, receipts, sub-task tool, floor guards), `policy.ts`, `validate.ts` (policy file check, 0.5.1), `engines.ts`, `cost.ts`, `signals.ts`, `subtask.ts`, `trace.ts`, `types.ts` |
 | `policy/` | The policy file |
 | `harbor_agent/` | Harbor agent classes |
 | `src` | A symbolic link to `plugin/src`, for tools that look for code in `src/`. It is not a copy: the plugin's only code is `plugin/src/`. |

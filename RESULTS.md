@@ -150,11 +150,11 @@ Best changed reasoning effort without changing model 26 times: 25 on Nemotron 3 
 
 ## Replay
 
-`scripts/replay.ts` feeds each Best record's inputs back through `decide()` with policy 0.5.0. It reproduces all 275 decisions (same model, same rule) and all 270 cost estimates, on all five tasks. So every decision in `traces/` follows from what the record says the policy saw. After the first grade the plugin moved to 0.5.1 (floor and policy-file fixes); replaying the same records through 0.5.1 also gives all 275 decisions and 270 estimates, so the fixes touch no held-out decision. Outputs: `observations/raw/2026-12-12-replay-0.5.0.jsonl` and `-replay-0.5.1.jsonl`. `replay.ts` was written after the freeze, so the tag `freeze-0.5.0` does not have it; commit ca081e3 has it, with `plugin/` and `policy/` identical to the tag (`git diff freeze-0.5.0 ca081e3 -- plugin policy` is empty). To rerun:
+`scripts/replay.ts` feeds each Best record's inputs back through `decide()` with policy 0.5.0. It reproduces all 275 decisions (same model, same rule) and all 270 cost estimates, on all five tasks. So every decision in `traces/` follows from what the record says the policy saw. After the first grade the plugin moved to 0.5.1 (floor and policy-file fixes); replaying the same records through 0.5.1 also gives all 275 decisions and 270 estimates, so the fixes touch no held-out decision. Replay covers `decide()` only, and records keep 200 characters of task text: run on the full first message of all five tasks, the 0.5.1 task-text rule finds no floor path, and no held-out run had a compaction, provider error, catalog fallback or floor path (R10), so the changes in `index.ts` could not fire either. Outputs: `observations/raw/2026-12-12-replay-0.5.0.jsonl` and `-replay-0.5.1.jsonl`. `replay.ts` was written after the freeze, so the tag `freeze-0.5.0` does not have it; commit ca081e3 has it, with `plugin/` and `policy/` identical to the tag (`git diff freeze-0.5.0 ca081e3 -- plugin policy` is empty). To rerun:
 
 ```
-mkdir v050 && git archive ca081e3 plugin policy scripts traces | tar -x -C v050
-(cd v050 && for f in traces/*.decisions.jsonl; do node --experimental-strip-types --no-warnings scripts/replay.ts $f; done)
+mkdir v050-replay && git archive ca081e3 plugin policy scripts traces | tar -x -C v050-replay
+(cd v050-replay && for f in traces/*.decisions.jsonl; do node --experimental-strip-types --no-warnings scripts/replay.ts $f; done)
 for f in traces/*.decisions.jsonl; do node --experimental-strip-types --no-warnings scripts/replay.ts $f; done   # 0.5.1, at main
 ```
 
