@@ -35,7 +35,7 @@ prefix  = last call's reported input + cacheRead + cacheWrite + output, plus tex
 payback = ⌈(switch − stay) ÷ (steady(stay) − steady(switch))⌉, steady(m) = prefix × cacheRead(m) + 2,000 × input(m)
 ```
 
-Estimates are logged before the call, the provider's reported usage after it. Pi's cache warming is off, so caches stay warm only through real calls. Measured (observations, section 5): Nemotron 3 Ultra caches in 4,384-token blocks, Inkling 2 Mini in 128; the Google routes never reported a read. Lightning caches in 2,112-token blocks, which we measured only in the held-out runs; the frozen policy rounds Lightning to 1 token, so its cached estimate was exact on only 1 of 54 Lightning calls (RESULTS.md). Lifetimes (300 s) are assumed; no model charges a cache-write premium.
+Estimates are computed before the call and written to its record with the reported usage when the call ends (`index.ts:176-192`, `:232`); `scripts/replay.ts` recomputes all 270 held-out estimates from the pre-call inputs. Pi's cache warming is off. Measured (observations, section 5): Nemotron 3 Ultra caches in 4,384-token blocks, Inkling 2 Mini in 128; the Google routes never reported a read. Lightning caches in 2,112-token blocks, which we measured only in the held-out runs; the frozen policy rounds Lightning to 1 token, so its cached estimate was exact on only 1 of 54 Lightning calls (RESULTS.md). Lifetimes (300 s) are assumed; no model charges a cache-write premium.
 
 **When a switch pays**, at a 60,000-token prefix: staying on warm Ultra costs 56,992 × $0.06/M + 3,008 × $0.30/M = $0.0043. Stepping down to cold Lightning costs 60,000 × $0.05/M = $0.0030, so it is cheaper at once (payback 0) and saves about $0.0035 a call after. A step-up from warm Lightning ($0.0007) to cold Ultra costs $0.018 and never pays back: it is bought for success, so it waits for run signals. A switch back to Ultra within 300 s is cheap, since Ultra's cache is still warm (held-out copier call 80 read the 39,456 cached tokens estimated, 13 s after Ultra's last call). At these prices every step-down pays at once; the real gate is the guard against leaving a warm prefix over 60,000 tokens (`policy.ts:176`), logged as `does-not-pay(0)`. Sub-task records price the child's first call cold on both models.
 
@@ -43,18 +43,18 @@ Estimates are logged before the call, the provider's reported usage after it. Pi
 
 - **Cache.** The new model's prefix is cold unless it answered within its lifetime; the old model's cache stays warm for its lifetime.
 - **Thinking blocks.** Pi drops another model's thinking blocks after a switch. Both Nemotrons write reasoning, so the model that takes over sees the earlier answers and tool calls but not the reasoning behind them.
-- **Context window.** A switch to a smaller-window model can make Pi compact first (a likely, unconfirmed cause of one tuning-run compaction).
+- **Context window.** A switch to a smaller-window model can make Pi compact first.
 - **Format.** Pi converts one internal format for every endpoint; we saw no tool-format failure after a switch.
 - **Sub-task.** The child loses everything not in the spec; the parent gets back the child's final text and its file changes.
 
 ## Compaction
 
-A compaction replaces old history with a summary, so the next prefix is new for every model: a cache reset. On `session_compact` the plugin sets `cache.resetAt` and `isWarm` treats every earlier call as cold. The summary request (`reason: "direct"`) goes to the cheapest model the floor allows, at low effort, with no health check unless a floor applies. The one tuning run that reached compaction (about 518K tokens) saw both summaries fail on a 429, so the reset path is untested live (KNOWN_GAPS.md).
+A compaction replaces old history with a summary, so the next prefix is new for every model: a cache reset. On `session_compact` the plugin sets `cache.resetAt` and `isWarm` treats every earlier call as cold. The summary request (`reason: "direct"`) goes to the cheapest model the floor allows, at low effort, with no health check unless a floor applies. No compaction completed in any run (both summaries in one tuning run failed on a 429), so the reset path is untested live (KNOWN_GAPS 17).
 
 ## Does a model change take effect at the next LLM call?
 
-Yes. [`tests/setmodel-midrun.ts`](tests/setmodel-midrun.ts) calls `pi.setModel()` in the first `tool_result` handler; the next request went to the new model, per each assistant message's `provider` and `model` ([observations](observations/2026-12-10-platform-tests.md)). `/route off` and `/route on` rely on this; `route()` picks per request anyway.
+Yes. [`tests/setmodel-midrun.ts`](tests/setmodel-midrun.ts) calls `pi.setModel()` in the first `tool_result` handler; the next request went to the new model, per each assistant message's `provider` and `model` ([observations](observations/2026-12-10-platform-tests.md)). The held-out records agree: in all 275 Best decisions, 18 switches included, the reply came from the model chosen (CLAIMS R8), and `/route off` took effect at the next call (`observations/raw/2026-12-12-route-command.jsonl`).
 
 ## Effort versus model
 
-An effort change keeps the model, so it can keep the cache, and in our logs it did: on Nemotron 3 Ultra, effort moved between `high` (step-up) and `medium` with no drop in cache reads: of 26 effort changes in the held-out Best runs, the next call read at least as many cached tokens on 25, and the other (the task's second Ultra call) had none to keep (RESULTS.md). We cannot tell whether NVIDIA's endpoint acts on the effort setting. The router never changes effort instead of model. Errors: POLICY.md rule 7.
+An effort change keeps the model, so it can keep the cache, and it did: of 26 effort changes in the held-out Best runs (25 on Ultra, between `high` on a step-up and `medium`), the next call read at least as many cached tokens on 25; the other, a task's second Ultra call, had none to keep (RESULTS.md). Whether NVIDIA's endpoint acts on effort we cannot tell. The router never changes effort instead of model. Errors: POLICY.md rule 7.

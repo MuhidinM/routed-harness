@@ -73,7 +73,7 @@ Estimates against reported usage (Best, call-level decisions whose call returned
 | nemotron-3-ultra-550b-a55b | 216 | 94% | 6,733,824 / 6,760,128 | $0.6170 / $0.6144 |
 | nemotron-3.5-lightning-30b-a3b | 54 | 2% | 1,266,753 / 1,208,064 | $0.0221 / $0.0239 |
 
-Each Best decision logs, before the call, the estimated prompt for the model it chose: cached and uncached tokens and their list price (`plugin/src/cost.ts:26-42`). The table compares that estimate with what the provider reported for the same call, over the 270 calls that returned usage.
+For each Best decision the router computes, before the call, the estimated prompt for the model it chose, and writes it to the record with the reported usage when the call ends (`plugin/src/index.ts:176-192`, `:232`; replay recomputes every estimate from the pre-call inputs): cached and uncached tokens and their list price (`plugin/src/cost.ts:26-42`). The table compares that estimate with what the provider reported for the same call, over the 270 calls that returned usage.
 
 - **Prompt size held:** the estimate was within ±10% of the reported prompt on 96% of calls, median ratio 0.999.
 - **Cost held:** the estimated prompt cost over all 270 calls was $0.6391 against $0.6384 reported, 0.1% apart.
@@ -82,7 +82,7 @@ Each Best decision logs, before the call, the estimated prompt for the model it 
 
 ## Every switch
 
-Every switch in the Best runs (estimates logged before the call; prompt cost at list price):
+Every switch in the Best runs (estimates computed before the call; prompt cost at list price):
 
 | Task | Call | Level | From → to | Rule | Stay: cached / uncached tokens, $ | Switch: cached / uncached tokens, $ | Pays back in calls | Reported: cache read / prompt tokens, $ |
 |---|---|---|---|---|---|---|---|---|

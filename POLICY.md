@@ -91,7 +91,7 @@ When Pi compacts a long conversation, the summary request goes to the cheap mode
 
 ## How a switch is priced
 
-Before every switch the router writes down what the next call would cost if it stayed and if it switched. The estimate uses the prompt size, whether that model's cache is still warm (same model answered within its cache lifetime, no compaction since) and the list prices. After the call it writes down the tokens the provider actually reported, so the estimate can be checked. The NVIDIA models cache in blocks (Nemotron 3 Ultra: 4,384 tokens), so the estimate rounds the cached part down to a whole block; DESIGN.md has the numbers.
+Before every call the router works out what that call would cost if it stayed and if it switched, and keeps the estimate in the call's record. The estimate uses the prompt size, whether that model's cache is still warm (same model answered within its cache lifetime, no compaction since) and the list prices. When the call ends it adds the tokens the provider actually reported and writes the record, so the estimate can be checked. The NVIDIA models cache in blocks (Nemotron 3 Ultra: 4,384 tokens), so the estimate rounds the cached part down to a whole block; DESIGN.md has the numbers.
 
 ## Decision engines
 

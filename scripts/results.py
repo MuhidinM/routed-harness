@@ -292,7 +292,7 @@ def markdown(res: dict, ids: list[str], P: dict) -> str:
                 L.append(f"| `{x['task']}` | {x['call']} | {x['model'].split('/')[-1]} | {x['from']} → {x['to']} | {x['read_before']} → {x['read_after']} | {x['prompt_after']} |")
         sr = switch_rows(res["Best"], P)
         if sr:
-            L += ["", "Every switch in the Best runs (estimates logged before the call; prompt cost at list price):", "",
+            L += ["", "Every switch in the Best runs (estimates computed before the call; prompt cost at list price):", "",
                   "| Task | Call | Level | From → to | Rule | Stay: cached / uncached tokens, $ | Switch: cached / uncached tokens, $ | Pays back in calls | Reported: cache read / prompt tokens, $ |",
                   "|---|---|---|---|---|---|---|---|---|"]
             for x in sr:

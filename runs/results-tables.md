@@ -60,7 +60,7 @@ Effort changes on the same model between consecutive calls (Best): 26; cache rea
 | `sigma67__ytmusicapi-909_interface` | 37 | nemotron-3-ultra-550b-a55b | medium → high | 78912 → 78912 | 79796 |
 | `sigma67__ytmusicapi-909_interface` | 45 | nemotron-3-ultra-550b-a55b | high → medium | 83296 → 83296 | 87598 |
 
-Every switch in the Best runs (estimates logged before the call; prompt cost at list price):
+Every switch in the Best runs (estimates computed before the call; prompt cost at list price):
 
 | Task | Call | Level | From → to | Rule | Stay: cached / uncached tokens, $ | Switch: cached / uncached tokens, $ | Pays back in calls | Reported: cache read / prompt tokens, $ |
 |---|---|---|---|---|---|---|---|---|

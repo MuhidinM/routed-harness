@@ -7,49 +7,49 @@ Costs are the prompt side at list prices. "Stay" = the estimate for staying on t
 | Call | Model that ran | Decision | Rule | Why | Stay est. | Switch est. | Reported | Cached tokens est. → reported |
 |---|---|---|---|---|---|---|---|---|
 | 0 | Lightning | stay on Lightning, effort medium | `start-cheap` | first call: start on the cheap model | - | - | $0.00012 | - |
-| 1 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00003 | - | $0.00005 | 2498 → 2112 |
-| 2 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00030 | - | $0.00038 | 2686 → 0 |
-| 3 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00008 | - | $0.00014 | 7616 → 6336 |
-| 4 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00016 | - | $0.00022 | 7794 → 6336 |
-| 5 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00013 | - | $0.00016 | 9383 → 8448 |
+| 1 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00003 | - | $0.00005 | 2498 → 2112 |
+| 2 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00030 | - | $0.00038 | 2686 → 0 |
+| 3 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00008 | - | $0.00014 | 7616 → 6336 |
+| 4 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00016 | - | $0.00022 | 7794 → 6336 |
+| 5 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00013 | - | $0.00016 | 9383 → 8448 |
 | 6 | Ultra | switch Lightning → Ultra, effort high | `step-up:no-progress(6)` | 6 turns without a successful edit (threshold 6) | $0.00011 | $0.00307 | $0.00287 | 0 → 0 |
-| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00089 | - | $0.00091 | 8768 → 8768 |
-| 8 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00093 | - | $0.00093 | 8768 → 8768 |
-| 9 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00097 | - | $0.00097 | 8768 → 8768 |
-| 10 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00189 | - | $0.00187 | 8768 → 8768 |
-| 11 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00090 | - | $0.00091 | 13152 → 13152 |
-| 12 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00101 | - | $0.00102 | 13152 → 13152 |
-| 13 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00106 | - | $0.00107 | 13152 → 13152 |
-| 14 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00112 | - | $0.00114 | 13152 → 13152 |
-| 15 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00137 | - | $0.00146 | 13152 → 13152 |
-| 16 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00148 | - | $0.00149 | 13152 → 13152 |
-| 17 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00151 | - | $0.00152 | 13152 → 13152 |
-| 18 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00155 | - | $0.00157 | 13152 → 13152 |
-| 19 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00543 | - | $0.01076 | 13152 → 0 |
-| 20 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00518 | - | $0.00685 | 35072 → 35072 |
-| 21 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00402 | - | $0.00403 | 48224 → 48224 |
-| 22 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00682 | - | $0.00849 | 48224 → 48224 |
-| 23 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00485 | - | $0.00487 | 65760 → 65760 |
-| 24 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:quiet-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00540 | $0.00313 | $0.00435 | 65760 → 70144 |
-| 25 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:quiet-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00438 | $0.00313 | $0.00439 | 70144 → 70144 |
-| 26 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:quiet-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00443 | $0.00314 | $0.00443 | 70144 → 70144 |
-| 27 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:quiet-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00446 | $0.00315 | $0.00447 | 70144 → 70144 |
-| 28 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00451 | - | $0.00452 | 70144 → 70144 |
-| 29 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00458 | - | $0.00460 | 70144 → 70144 |
-| 30 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00511 | - | $0.00534 | 70144 → 70144 |
-| 31 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00550 | - | $0.00551 | 70144 → 70144 |
-| 32 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00569 | - | $0.00470 | 70144 → 74528 |
-| 33 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00492 | - | $0.00492 | 74528 → 74528 |
-| 34 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00510 | $0.00343 | $0.00515 | 74528 → 74528 |
-| 35 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00571 | $0.00353 | $0.00590 | 74528 → 74528 |
-| 36 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00492 | $0.00357 | $0.00493 | 78912 → 78912 |
-| 37 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00499 | - | $0.00500 | 78912 → 78912 |
-| 38 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00528 | - | $0.00539 | 78912 → 78912 |
-| 39 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00563 | - | $0.00564 | 78912 → 78912 |
-| 40 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00573 | - | $0.00575 | 78912 → 78912 |
-| 41 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00591 | - | $0.00592 | 78912 → 78912 |
-| 42 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00635 | - | $0.00653 | 78912 → 78912 |
-| 43 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00571 | - | $0.00576 | 83296 → 83296 |
-| 44 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00596 | - | $0.00596 | 83296 → 83296 |
-| 45 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00628 | $0.00438 | $0.00629 | 83296 → 83296 |
-| 46 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | a step-down was due but blocked: warm prefix over 60,000 tokens or no payback in 4 calls | $0.00660 | $0.00443 | $0.00557 | 83296 → 87680 |
+| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 6 (minimum 3) | $0.00089 | - | $0.00091 | 8768 → 8768 |
+| 8 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 6 (minimum 3) | $0.00093 | - | $0.00093 | 8768 → 8768 |
+| 9 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (9 turns without a successful edit) | $0.00097 | - | $0.00097 | 8768 → 8768 |
+| 10 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (10 turns without a successful edit) | $0.00189 | - | $0.00187 | 8768 → 8768 |
+| 11 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (11 turns without a successful edit) | $0.00090 | - | $0.00091 | 13152 → 13152 |
+| 12 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (12 turns without a successful edit) | $0.00101 | - | $0.00102 | 13152 → 13152 |
+| 13 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (13 turns without a successful edit) | $0.00106 | - | $0.00107 | 13152 → 13152 |
+| 14 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (14 turns without a successful edit) | $0.00112 | - | $0.00114 | 13152 → 13152 |
+| 15 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (15 turns without a successful edit) | $0.00137 | - | $0.00146 | 13152 → 13152 |
+| 16 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (16 turns without a successful edit) | $0.00148 | - | $0.00149 | 13152 → 13152 |
+| 17 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (17 turns without a successful edit) | $0.00151 | - | $0.00152 | 13152 → 13152 |
+| 18 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (18 turns without a successful edit) | $0.00155 | - | $0.00157 | 13152 → 13152 |
+| 19 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (19 turns without a successful edit) | $0.00543 | - | $0.01076 | 13152 → 0 |
+| 20 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (20 turns without a successful edit) | $0.00518 | - | $0.00685 | 35072 → 35072 |
+| 21 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (21 turns without a successful edit) | $0.00402 | - | $0.00403 | 48224 → 48224 |
+| 22 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (22 turns without a successful edit) | $0.00682 | - | $0.00849 | 48224 → 48224 |
+| 23 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (23 turns without a successful edit) | $0.00485 | - | $0.00487 | 65760 → 65760 |
+| 24 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:quiet-does-not-pay(0)` | 6+ quiet calls on strong, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00540 | $0.00313 | $0.00435 | 65760 → 70144 |
+| 25 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:quiet-does-not-pay(0)` | 6+ quiet calls on strong, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00438 | $0.00313 | $0.00439 | 70144 → 70144 |
+| 26 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:quiet-does-not-pay(0)` | 6+ quiet calls on strong, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00443 | $0.00314 | $0.00443 | 70144 → 70144 |
+| 27 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:quiet-does-not-pay(0)` | 6+ quiet calls on strong, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00446 | $0.00315 | $0.00447 | 70144 → 70144 |
+| 28 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (2 failing test outputs) | $0.00451 | - | $0.00452 | 70144 → 70144 |
+| 29 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (2 failing test outputs) | $0.00458 | - | $0.00460 | 70144 → 70144 |
+| 30 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failing test outputs; 6 turns without a successful edit) | $0.00511 | - | $0.00534 | 70144 → 70144 |
+| 31 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failing test outputs; 7 turns without a successful edit) | $0.00550 | - | $0.00551 | 70144 → 70144 |
+| 32 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failing test outputs; 8 turns without a successful edit) | $0.00569 | - | $0.00470 | 70144 → 74528 |
+| 33 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failing test outputs; 9 turns without a successful edit) | $0.00492 | - | $0.00492 | 74528 → 74528 |
+| 34 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | tests pass again, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00510 | $0.00343 | $0.00515 | 74528 → 74528 |
+| 35 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | tests pass again, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00571 | $0.00353 | $0.00590 | 74528 → 74528 |
+| 36 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | tests pass again, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00492 | $0.00357 | $0.00493 | 78912 → 78912 |
+| 37 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.70: 2 failed commands; 2 failing test runs; 13 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00499 | - | $0.00500 | 78912 → 78912 |
+| 38 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.70: 2 failed commands; 2 failing test runs; 13 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00528 | - | $0.00539 | 78912 → 78912 |
+| 39 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.70: 2 failed commands; 2 failing test runs; 13 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00563 | - | $0.00564 | 78912 → 78912 |
+| 40 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.70: 2 failed commands; 2 failing test runs; 13 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00573 | - | $0.00575 | 78912 → 78912 |
+| 41 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.70: 2 failed commands; 2 failing test runs; 13 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00591 | - | $0.00592 | 78912 → 78912 |
+| 42 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.70: 2 failed commands; 3 failing test runs; 18 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00635 | - | $0.00653 | 78912 → 78912 |
+| 43 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.70: 3 failed commands; 3 failing test runs; 19 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00571 | - | $0.00576 | 83296 → 83296 |
+| 44 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.70: 2 failed commands; 3 failing test runs; 20 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00596 | - | $0.00596 | 83296 → 83296 |
+| 45 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | tests pass again, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00628 | $0.00438 | $0.00629 | 83296 → 83296 |
+| 46 | Ultra | stay on Ultra, effort medium | `no-switch:step-down:tests-pass-does-not-pay(0)` | tests pass again, and the step-down pays back in 0 calls, but the warm-prefix guard holds it: the current model's cache is warm and the prompt is over 60,000 tokens (policy.ts:176) | $0.00660 | $0.00443 | $0.00557 | 83296 → 87680 |

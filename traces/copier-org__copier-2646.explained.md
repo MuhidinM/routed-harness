@@ -7,89 +7,89 @@ Costs are the prompt side at list prices. "Stay" = the estimate for staying on t
 | Call | Model that ran | Decision | Rule | Why | Stay est. | Switch est. | Reported | Cached tokens est. → reported |
 |---|---|---|---|---|---|---|---|---|
 | 0 | Lightning | stay on Lightning, effort medium | `start-cheap` | first call: start on the cheap model | - | - | $0.00011 | - |
-| 1 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00004 | - | $0.00004 | 2115 → 2112 |
-| 2 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00008 | - | $0.00010 | 2552 → 2112 |
-| 3 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00011 | - | $0.00026 | 3717 → 0 |
-| 4 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00007 | - | $0.00011 | 5277 → 4224 |
-| 5 | Lightning | stay on Lightning, effort medium | `stay` | no rule fired | $0.00011 | - | $0.00016 | 5675 → 4224 |
+| 1 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00004 | - | $0.00004 | 2115 → 2112 |
+| 2 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00008 | - | $0.00010 | 2552 → 2112 |
+| 3 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00011 | - | $0.00026 | 3717 → 0 |
+| 4 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00007 | - | $0.00011 | 5277 → 4224 |
+| 5 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00011 | - | $0.00016 | 5675 → 4224 |
 | 6 | Ultra | switch Lightning → Ultra, effort high | `step-up:no-progress(6)` | 6 turns without a successful edit (threshold 6) | $0.00008 | $0.00206 | $0.00203 | 0 → 0 |
-| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00161 | - | $0.00269 | 4384 → 0 |
-| 8 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00065 | - | $0.00067 | 8768 → 8768 |
-| 9 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00090 | - | $0.00089 | 8768 → 8768 |
-| 10 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00116 | - | $0.00115 | 8768 → 8768 |
-| 11 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00126 | - | $0.00129 | 8768 → 8768 |
-| 12 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00149 | - | $0.00148 | 8768 → 8768 |
-| 13 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00170 | - | $0.00169 | 8768 → 8768 |
-| 14 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00192 | - | $0.00191 | 8768 → 8768 |
-| 15 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00108 | - | $0.00109 | 13152 → 13152 |
-| 16 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00125 | - | $0.00126 | 13152 → 13152 |
-| 17 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00130 | - | $0.00131 | 13152 → 13152 |
-| 18 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00133 | - | $0.00134 | 13152 → 13152 |
-| 19 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00154 | - | $0.00151 | 13152 → 13152 |
-| 20 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00155 | - | $0.00155 | 13152 → 13152 |
-| 21 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00164 | - | $0.00165 | 13152 → 13152 |
-| 22 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00214 | - | $0.00214 | 13152 → 13152 |
-| 23 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00149 | - | $0.00148 | 17536 → 17536 |
-| 24 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00157 | - | $0.00157 | 17536 → 17536 |
-| 25 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00162 | - | $0.00163 | 17536 → 17536 |
-| 26 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00167 | - | $0.00168 | 17536 → 17536 |
-| 27 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00179 | - | $0.00179 | 17536 → 17536 |
-| 28 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00195 | - | $0.00196 | 17536 → 17536 |
-| 29 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00204 | - | $0.00205 | 17536 → 17536 |
-| 30 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00210 | - | $0.00211 | 17536 → 17536 |
-| 31 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00227 | - | $0.00228 | 17536 → 17536 |
-| 32 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00244 | - | $0.00244 | 17536 → 17536 |
-| 33 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00152 | - | $0.00152 | 21920 → 21920 |
-| 34 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00157 | - | $0.00158 | 21920 → 21920 |
-| 35 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00162 | - | $0.00163 | 21920 → 21920 |
-| 36 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00164 | - | $0.00165 | 21920 → 21920 |
-| 37 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00167 | - | $0.00167 | 21920 → 21920 |
-| 38 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00185 | - | $0.00196 | 21920 → 21920 |
-| 39 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00215 | - | $0.00214 | 21920 → 21920 |
-| 40 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00224 | - | $0.00225 | 21920 → 21920 |
-| 41 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00233 | - | $0.00234 | 21920 → 21920 |
-| 42 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00237 | - | $0.00237 | 21920 → 21920 |
-| 43 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00243 | - | $0.00244 | 21920 → 21920 |
-| 44 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00253 | - | $0.00253 | 21920 → 21920 |
-| 45 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00263 | - | $0.00263 | 21920 → 21920 |
-| 46 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00168 | - | $0.00168 | 26304 → 26304 |
-| 47 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00173 | - | $0.00174 | 26304 → 26304 |
-| 48 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00179 | - | $0.00180 | 26304 → 26304 |
-| 49 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00191 | - | $0.00190 | 26304 → 26304 |
-| 50 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00194 | - | $0.00195 | 26304 → 26304 |
-| 51 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00202 | - | $0.00204 | 26304 → 26304 |
-| 52 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00207 | - | $0.00208 | 26304 → 26304 |
-| 53 | Ultra | stay on Ultra, effort medium | `stay` | no rule fired | $0.00214 | - | $0.00217 | 26304 → 26304 |
-| 54 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00220 | - | $0.00221 | 26304 → 26304 |
-| 55 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00226 | - | $0.00227 | 26304 → 26304 |
-| 56 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00231 | - | $0.00231 | 26304 → 26304 |
-| 57 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00238 | - | $0.00238 | 26304 → 26304 |
-| 58 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00242 | - | $0.00242 | 26304 → 26304 |
-| 59 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00246 | - | $0.00247 | 26304 → 26304 |
-| 60 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00251 | - | $0.00252 | 26304 → 26304 |
-| 61 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00258 | - | $0.00259 | 26304 → 26304 |
-| 62 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00278 | - | $0.00287 | 26304 → 26304 |
-| 63 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00300 | - | $0.00195 | 26304 → 30688 |
-| 64 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00205 | - | $0.00205 | 30688 → 30688 |
-| 65 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00218 | - | $0.00219 | 30688 → 30688 |
-| 66 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00226 | - | $0.00227 | 30688 → 30688 |
-| 67 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00281 | - | $0.00309 | 30688 → 30688 |
-| 68 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00358 | - | $0.00359 | 30688 → 30688 |
-| 69 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00260 | - | $0.00261 | 35072 → 35072 |
-| 70 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00320 | - | $0.00315 | 35072 → 35072 |
-| 71 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00329 | - | $0.00331 | 35072 → 35072 |
-| 72 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00344 | - | $0.00346 | 35072 → 35072 |
-| 73 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00252 | - | $0.00252 | 39456 → 39456 |
-| 74 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00270 | - | $0.00278 | 39456 → 39456 |
-| 75 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00285 | - | $0.00286 | 39456 → 39456 |
-| 76 | Ultra | stay on Ultra, effort high | `stay` | no rule fired | $0.00298 | - | $0.00298 | 39456 → 39456 |
-| 77 | Lightning | switch Ultra → Lightning, effort medium | `step-down:tests-pass` | tests pass again since the step-up, and the switch pays back | $0.00316 | $0.00210 | $0.00196 | 0 → 0 |
-| 78 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00040 | - | $0.00045 | 39153 → 38016 |
-| 79 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00041 | - | $0.00047 | 39428 → 38016 |
-| 80 | Ultra | switch Lightning → Ultra, effort high | `step-up:same-file-edits(5)` | one file edited 5 times (threshold 3) | $0.00044 | $0.00272 | $0.00344 | 39456 → 39456 |
-| 81 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00348 | - | $0.00349 | 39456 → 39456 |
-| 82 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00367 | - | $0.00370 | 39456 → 39456 |
-| 83 | Lightning | switch Ultra → Lightning, effort medium | `step-down:tests-pass` | tests pass again since the step-up, and the switch pays back | $0.00287 | $0.00064 | $0.00049 | 39857 → 40128 |
-| 84 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00046 | - | $0.00045 | 41915 → 42240 |
-| 85 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: fewer than 3 calls since the last switch, or 6 switches used | $0.00044 | - | $0.00046 | 42751 → 42240 |
-| 86 | Ultra | switch Lightning → Ultra, effort high | `step-up:same-file-edits(5)` | one file edited 5 times (threshold 3) | $0.00045 | $0.00356 | $0.00328 | 39456 → 43840 |
+| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 6 (minimum 3) | $0.00161 | - | $0.00269 | 4384 → 0 |
+| 8 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 6 (minimum 3) | $0.00065 | - | $0.00067 | 8768 → 8768 |
+| 9 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (9 turns without a successful edit) | $0.00090 | - | $0.00089 | 8768 → 8768 |
+| 10 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (10 turns without a successful edit) | $0.00116 | - | $0.00115 | 8768 → 8768 |
+| 11 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (11 turns without a successful edit) | $0.00126 | - | $0.00129 | 8768 → 8768 |
+| 12 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (12 turns without a successful edit) | $0.00149 | - | $0.00148 | 8768 → 8768 |
+| 13 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (13 turns without a successful edit) | $0.00170 | - | $0.00169 | 8768 → 8768 |
+| 14 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (14 turns without a successful edit) | $0.00192 | - | $0.00191 | 8768 → 8768 |
+| 15 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (15 turns without a successful edit) | $0.00108 | - | $0.00109 | 13152 → 13152 |
+| 16 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (16 turns without a successful edit) | $0.00125 | - | $0.00126 | 13152 → 13152 |
+| 17 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (17 turns without a successful edit) | $0.00130 | - | $0.00131 | 13152 → 13152 |
+| 18 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (18 turns without a successful edit) | $0.00133 | - | $0.00134 | 13152 → 13152 |
+| 19 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (19 turns without a successful edit) | $0.00154 | - | $0.00151 | 13152 → 13152 |
+| 20 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (20 turns without a successful edit) | $0.00155 | - | $0.00155 | 13152 → 13152 |
+| 21 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (21 turns without a successful edit) | $0.00164 | - | $0.00165 | 13152 → 13152 |
+| 22 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (22 turns without a successful edit) | $0.00214 | - | $0.00214 | 13152 → 13152 |
+| 23 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (23 turns without a successful edit) | $0.00149 | - | $0.00148 | 17536 → 17536 |
+| 24 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (24 turns without a successful edit) | $0.00157 | - | $0.00157 | 17536 → 17536 |
+| 25 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 3 times) | $0.00162 | - | $0.00163 | 17536 → 17536 |
+| 26 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 4 times) | $0.00167 | - | $0.00168 | 17536 → 17536 |
+| 27 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 4 times) | $0.00179 | - | $0.00179 | 17536 → 17536 |
+| 28 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00195 | - | $0.00196 | 17536 → 17536 |
+| 29 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00204 | - | $0.00205 | 17536 → 17536 |
+| 30 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00210 | - | $0.00211 | 17536 → 17536 |
+| 31 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00227 | - | $0.00228 | 17536 → 17536 |
+| 32 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00244 | - | $0.00244 | 17536 → 17536 |
+| 33 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00152 | - | $0.00152 | 21920 → 21920 |
+| 34 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times; 6 turns without a successful edit) | $0.00157 | - | $0.00158 | 21920 → 21920 |
+| 35 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times; 7 turns without a successful edit) | $0.00162 | - | $0.00163 | 21920 → 21920 |
+| 36 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (2 failed shell commands in the last 8 tool results; one file edited 5 times; 8 turns without a successful edit) | $0.00164 | - | $0.00165 | 21920 → 21920 |
+| 37 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failed shell commands in the last 8 tool results; one file edited 5 times; 9 turns without a successful edit) | $0.00167 | - | $0.00167 | 21920 → 21920 |
+| 38 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failed shell commands in the last 8 tool results; one file edited 5 times; 10 turns without a successful edit) | $0.00185 | - | $0.00196 | 21920 → 21920 |
+| 39 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failed shell commands in the last 8 tool results; one file edited 5 times; 11 turns without a successful edit) | $0.00215 | - | $0.00214 | 21920 → 21920 |
+| 40 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failed shell commands in the last 8 tool results; one file edited 5 times; 12 turns without a successful edit) | $0.00224 | - | $0.00225 | 21920 → 21920 |
+| 41 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failed shell commands in the last 8 tool results; one file edited 5 times) | $0.00233 | - | $0.00234 | 21920 → 21920 |
+| 42 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (2 failed shell commands in the last 8 tool results; one file edited 5 times) | $0.00237 | - | $0.00237 | 21920 → 21920 |
+| 43 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (2 failed shell commands in the last 8 tool results; one file edited 5 times) | $0.00243 | - | $0.00244 | 21920 → 21920 |
+| 44 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00253 | - | $0.00253 | 21920 → 21920 |
+| 45 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00263 | - | $0.00263 | 21920 → 21920 |
+| 46 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00168 | - | $0.00168 | 26304 → 26304 |
+| 47 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times; 6 turns without a successful edit) | $0.00173 | - | $0.00174 | 26304 → 26304 |
+| 48 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00179 | - | $0.00180 | 26304 → 26304 |
+| 49 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00191 | - | $0.00190 | 26304 → 26304 |
+| 50 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00194 | - | $0.00195 | 26304 → 26304 |
+| 51 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00202 | - | $0.00204 | 26304 → 26304 |
+| 52 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00207 | - | $0.00208 | 26304 → 26304 |
+| 53 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00214 | - | $0.00217 | 26304 → 26304 |
+| 54 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times; 6 turns without a successful edit) | $0.00220 | - | $0.00221 | 26304 → 26304 |
+| 55 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times; 7 turns without a successful edit) | $0.00226 | - | $0.00227 | 26304 → 26304 |
+| 56 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times; 8 turns without a successful edit) | $0.00231 | - | $0.00231 | 26304 → 26304 |
+| 57 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times; 9 turns without a successful edit) | $0.00238 | - | $0.00238 | 26304 → 26304 |
+| 58 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times; 10 turns without a successful edit) | $0.00242 | - | $0.00242 | 26304 → 26304 |
+| 59 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (2 failing test outputs; one file edited 5 times; 11 turns without a successful edit) | $0.00246 | - | $0.00247 | 26304 → 26304 |
+| 60 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (2 failing test outputs; one file edited 5 times; 12 turns without a successful edit) | $0.00251 | - | $0.00252 | 26304 → 26304 |
+| 61 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (2 failing test outputs; one file edited 5 times; 13 turns without a successful edit) | $0.00258 | - | $0.00259 | 26304 → 26304 |
+| 62 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.60: 2 failing test runs; same file edited 5x; 14 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00278 | - | $0.00287 | 26304 → 26304 |
+| 63 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.60: 2 failing test runs; same file edited 5x; 14 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00300 | - | $0.00195 | 26304 → 30688 |
+| 64 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.60: 2 failing test runs; same file edited 5x; 14 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00205 | - | $0.00205 | 30688 → 30688 |
+| 65 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.60: 3 failing test runs; same file edited 5x; 17 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00218 | - | $0.00219 | 30688 → 30688 |
+| 66 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.60: 2 failing test runs; same file edited 5x; 18 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00226 | - | $0.00227 | 30688 → 30688 |
+| 67 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.60: 2 failing test runs; same file edited 5x; 18 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00281 | - | $0.00309 | 30688 → 30688 |
+| 68 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.60: 3 failing test runs; same file edited 5x; 20 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00358 | - | $0.00359 | 30688 → 30688 |
+| 69 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 2 failed commands; 4 failing test runs; same file edited 5x; 21 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00260 | - | $0.00261 | 35072 → 35072 |
+| 70 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 3 failed commands; 5 failing test runs; same file edited 5x; 22 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00320 | - | $0.00315 | 35072 → 35072 |
+| 71 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 3 failed commands; 5 failing test runs; same file edited 5x; 22 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00329 | - | $0.00331 | 35072 → 35072 |
+| 72 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 3 failed commands; 5 failing test runs; same file edited 5x; 22 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00344 | - | $0.00346 | 35072 → 35072 |
+| 73 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 3 failed commands; 4 failing test runs; same file edited 5x; 25 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00252 | - | $0.00252 | 39456 → 39456 |
+| 74 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 3 failed commands; 4 failing test runs; same file edited 5x; 25 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00270 | - | $0.00278 | 39456 → 39456 |
+| 75 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 3 failed commands; 3 failing test runs; same file edited 5x; 27 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00285 | - | $0.00286 | 39456 → 39456 |
+| 76 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 2 failed commands; 2 failing test runs; same file edited 5x; 28 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00298 | - | $0.00298 | 39456 → 39456 |
+| 77 | Lightning | switch Ultra → Lightning, effort medium | `step-down:tests-pass` | tests pass again since the step-up at call 6, and the switch pays back | $0.00316 | $0.00210 | $0.00196 | 0 → 0 |
+| 78 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 77 (minimum 3) | $0.00040 | - | $0.00045 | 39153 → 38016 |
+| 79 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 77 (minimum 3) | $0.00041 | - | $0.00047 | 39428 → 38016 |
+| 80 | Ultra | switch Lightning → Ultra, effort high | `step-up:same-file-edits(5)` | one file edited 5 times in the task (threshold 3) | $0.00044 | $0.00272 | $0.00344 | 39456 → 39456 |
+| 81 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 1 calls since the switch at call 80 (minimum 3) | $0.00348 | - | $0.00349 | 39456 → 39456 |
+| 82 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 80 (minimum 3) | $0.00367 | - | $0.00370 | 39456 → 39456 |
+| 83 | Lightning | switch Ultra → Lightning, effort medium | `step-down:tests-pass` | tests pass again since the step-up at call 80, and the switch pays back | $0.00287 | $0.00064 | $0.00049 | 39857 → 40128 |
+| 84 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 83 (minimum 3) | $0.00046 | - | $0.00045 | 41915 → 42240 |
+| 85 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 83 (minimum 3) | $0.00044 | - | $0.00046 | 42751 → 42240 |
+| 86 | Ultra | switch Lightning → Ultra, effort high | `step-up:same-file-edits(5)` | one file edited 5 times in the task (threshold 3) | $0.00045 | $0.00356 | $0.00328 | 39456 → 43840 |
