@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-TASK_ID = re.compile(r"\b[\w.-]+__[\w.-]+-\d+\b")
+TASK_ID = re.compile(r"\b[\w.-]+__[\w.-]+-\d+(?:_[a-z]+)?\b")
 CONFIGS = ("A", "B", "Best")
 
 

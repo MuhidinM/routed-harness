@@ -1,0 +1,15 @@
+# Held-out tasks
+
+Posted by the lead tutor in #all-announcement on 2026-12-11 at 14:33 EAT (11:33 UTC). Copied unchanged. Every configuration (A, B, Best) runs these five from the `swe-rebench/swe-rebench-leaderboard` dataset on Harbor 0.28.0.
+
+1. nesquena__hermes-webui-330_interface
+2. pyinfra-dev__pyinfra-1679_interface
+3. copier-org__copier-2646
+4. olofk__fusesoc-776_interface
+5. sigma67__ytmusicapi-909_interface
+
+## Freeze
+
+The routing plugin and policy are frozen at policy 0.5.0 (commit 97ea8d5, pushed before this file). Nothing in `plugin/` or `policy/` changes until A, B and Best have run these tasks. Any fix made afterwards is reported separately in FAILURES.md, labelled "after the freeze", and does not replace a held-out result.
+
+None of these five tasks was used for tuning; the only tuning task was the LiteLLM task named in `observations/2026-12-11-pool-and-levels.md`.

@@ -31,7 +31,7 @@ CONFIGS = {
     "B": ("harbor_agent.routed_pi:PinnedPi", "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"),
     "Best": ("harbor_agent.routed_pi:RoutedPi", "router/auto"),
 }
-TASK_ID = re.compile(r"\b[\w.-]+__[\w.-]+-\d+\b")
+TASK_ID = re.compile(r"\b[\w.-]+__[\w.-]+-\d+(?:_[a-z]+)?\b")
 
 
 def read_ids(path: Path) -> list[str]:
