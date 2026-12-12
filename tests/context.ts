@@ -1,24 +1,25 @@
 // Direct tests of context integrity, run against the plugin (plugin/src/index.ts) with a stand-in for
 // Pi's extension API, plus Pi's own message transform. No model calls. Written on 2026-12-12 against the
 // frozen 0.5.0 code, where it found KNOWN_GAPS 38 (output: observations/raw/2026-12-12-context-tests-0.5.0.jsonl);
-// rows 7 and 8 now check the 0.5.1 fixes (output: observations/raw/2026-12-12-context-tests-0.5.1.jsonl).
+// rows 7 and 8 now check the 0.5.1 fixes (output: observations/raw/2026-12-12-context-tests-0.5.2.jsonl).
 // Each row prints what was checked, what happened, and pass true/false.
 //
 //   sh scripts/test-in-container.sh tests/context.ts
 //   (index.ts imports typebox, which ships inside the Pi container; the script links Pi's packages.)
 //
 // What it checks:
-//   1. The plugin never rewrites a request: no before_provider_request or context handler, route()
+//   1. route() itself never rewrites a request: the plugin has no before_provider_request or context handler, route()
 //      leaves the messages alone and only returns a model and an effort.
-//   2. The only text it adds: the delegate_subtask tool, and after a provider error one hidden
-//      "continue" note appended after every existing entry (the prefix stays byte-identical).
+//   2. 0.5.2: outside sub-tasks it writes nothing into the main session: no message after a provider
+//      error (0.5.0 and 0.5.1 appended a hidden "continue" note), no tool-call blocking; the one addition
+//      is the delegate_subtask tool, registered once before the first call, so the tool list never changes.
 //   3. A compaction is a cache reset: the next estimate prices the prompt cold on every model.
 //   4. A compaction summary (`direct` request) goes to the cheap model and does not move the session.
 //   5. What a switch loses: Pi drops another model's thinking blocks (its own transformMessages).
 //   6. A sub-task gets only its spec: goal, what the parent knows, files, done-when; capped in size.
 //      Its child process does not route or rewrite (0.5.1 adds only a floor guard on tool calls).
 //   7. 0.5.1: after a compaction the call number keeps counting (in 0.5.0 it restarted lower: KNOWN_GAPS 17).
-//   8. 0.5.1: an error that gives only a status code gets the cooldown and the note (0.5.0 missed it: KNOWN_GAPS 38).
+//   8. 0.5.1: an error that gives only a status code gets the cooldown, and the next call moves to its fallback (0.5.0 missed it: KNOWN_GAPS 38; 0.5.1 also added the note, removed in 0.5.2).
 
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -84,21 +85,22 @@ const result = (id: string, text: string, isError = false) => ({ role: "toolResu
 	const r = await H.route(msgs);
 	check("route() leaves the messages unchanged and returns only a model and an effort", JSON.stringify(msgs) === before && Object.keys(r).sort().join() === "model,thinkingLevel", { returned: Object.keys(r).sort() });
 
-	// A provider error that ends Pi's run: the plugin appends one hidden note after every existing entry.
-	const entries = [{ type: "message", id: "e1" }, { type: "message", id: "e2" }];
-	await H.emit("message_end", { message: { ...asst(LIGHTNING, 0, 0), stopReason: "error", errorMessage: "Resource exhausted: quota exceeded" } });
-	const out = await H.emit("agent_before_settle", { entries });
-	const last = out?.entries?.at(-1);
-	check("continue note is appended, existing entries untouched", out?.entries?.length === 3 && out.entries[0] === entries[0] && out.entries[1] === entries[1] && last?.customType === "router-error-continue" && last?.display === false && out.continue === true,
-		{ error: "quota exceeded", entriesBefore: 2, entriesAfter: out?.entries?.length, appended: last?.customType });
+	// 0.5.2: the main session gets no message from the plugin and no tool call is blocked or rewritten.
+	check("main session: no handler that adds messages or blocks tool calls (agent_before_settle, tool_call, before_agent_start)",
+		!events.includes("agent_before_settle") && !events.includes("tool_call") && !events.includes("before_agent_start") && !events.includes("input"), { events });
+	const toolsAtStart = H.tools.join();
+	await H.route(msgs); await H.route(msgs);
+	check("the tool list is fixed before the first call and never changes", H.tools.join() === toolsAtStart, { tools: H.tools });
 
 	// KNOWN_GAPS 38, found by this test in 0.5.0: the status-code part of the pattern at index.ts:225 held
 	// two backspace characters where `\b` was meant, so NVIDIA's plain 429 text was missed. Fixed in 0.5.1.
-	await H.route(msgs);
+	// The error now only cools the model down: the next call goes to its fallback, and nothing is added.
 	await H.emit("message_end", { message: { ...asst(LIGHTNING, 0, 0), stopReason: "error", errorMessage: '429 {"status":429,"title":"Too Many Requests"}' } });
-	const caught = await H.emit("agent_before_settle", { entries });
-	check("NVIDIA's plain 429 text gets the continue note (0.5.0 missed it: KNOWN_GAPS 38)", caught?.entries?.length === 3 && caught.entries[0] === entries[0],
-		{ error: "429 {\"status\":429,...}", continueNote: caught !== undefined });
+	const next = await H.route(msgs);
+	await H.emit("message_end", { message: asst({ provider: next.model.provider, id: next.model.id }, 9000, 0) }); // the record is written when the reply ends
+	const rec = H.records().at(-1);
+	check("NVIDIA's plain 429 text cools the model down and the next call moves to its fallback (0.5.0 missed it: KNOWN_GAPS 38)", /unavailable:cheap->fallback/.test(rec.rule) && next.model.id !== LIGHTNING.id,
+		{ error: "429 {\"status\":429,...}", rule: rec.rule, nextModel: next.model.id });
 }
 
 // 3, 4 and 7. A compaction: the summary request, the cache reset, and the call number.

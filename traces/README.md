@@ -22,7 +22,7 @@ Tuning-run records (not held-out) are in `observations/raw/`.
 | `usage` | What the provider reported for this call: `input` (uncached), `cacheRead`, `cacheWrite`, `output`, latency, model, stop reason | `plugin/src/index.ts:214-235` |
 | `outcome`, `reward` | The task's verifier result, joined after the run | `scripts/results.py`, `collect()` |
 
-Other record types: `plugin_loaded` (first line; `harbor` is set inside a Harbor run), `compaction` (cache reset), `error_continue`, `cost_ceiling_stop`, `routing_off`.
+Other record types: `plugin_loaded` (first line; `harbor` is set inside a Harbor run), `compaction` (cache reset), `cost_ceiling_stop`, `routing_off`. In 0.5.0, which wrote these records, and in 0.5.1 there was also `error_continue`, written when the plugin appended its hidden "continue" note after a provider error ended Pi's run; none is in these records (no Best call errored), and 0.5.2 removed the note and the record.
 
 ## Rules, in the order the policy checks them
 
@@ -38,7 +38,7 @@ Other record types: `plugin_loaded` (first line; `harbor` is set inside a Harbor
 | `step-down:tests-pass`, `step-down:quiet` | Back to cheap after tests pass, or after 6 calls on strong with no step-up signal, if the switch pays back within 4 calls | `policy.ts:166-177` |
 | `no-switch:step-down:…-does-not-pay(n)` | A step-down was wanted but would not pay back in time (or the warm prefix is over 60,000 tokens) | `policy.ts:178-179` |
 | `no-switch:guard` | Fewer than 3 calls since the last switch, or 6 switches used | `policy.ts:149`, `:183` |
-| `…;floor-check:<name>` (0.5.1 only, not in these records) | Added to any rule whose model was below a floor that applies; the model was raised to the floor's tier | `policy.ts:81` |
+| `…;floor-check:<name>` (0.5.1 and later, not in these records) | Added to any rule whose model was below a floor that applies; the model was raised to the floor's tier | `policy.ts:81` |
 | `stay` | Nothing fired, or a step-down was due but the engine advised strong at confidence ≥ 0.6 (no `no-switch:` label is written then; the record's `advice` and `signals.testsPassedSinceStepUp` show it) | `policy.ts:172-173`, `:183` |
 
 ## Answering "which model ran, why, and what staying would have cost"

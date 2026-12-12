@@ -1,8 +1,9 @@
-{"test":"no request-rewriting hook","pass":true,"events":["agent_before_settle","agent_settled","message_end","session_compact","session_start","tool_call"]}
+{"test":"no request-rewriting hook","pass":true,"events":["agent_settled","message_end","session_compact","session_start"]}
 {"test":"the only tool the plugin adds is delegate_subtask","pass":true,"tools":["delegate_subtask"]}
 {"test":"route() leaves the messages unchanged and returns only a model and an effort","pass":true,"returned":["model","thinkingLevel"]}
-{"test":"continue note is appended, existing entries untouched","pass":true,"error":"quota exceeded","entriesBefore":2,"entriesAfter":3,"appended":"router-error-continue"}
-{"test":"NVIDIA's plain 429 text gets the continue note (0.5.0 missed it: KNOWN_GAPS 38)","pass":true,"error":"429 {\"status\":429,...}","continueNote":true}
+{"test":"main session: no handler that adds messages or blocks tool calls (agent_before_settle, tool_call, before_agent_start)","pass":true,"events":["agent_settled","message_end","session_compact","session_start"]}
+{"test":"the tool list is fixed before the first call and never changes","pass":true,"tools":["delegate_subtask"]}
+{"test":"NVIDIA's plain 429 text cools the model down and the next call moves to its fallback (0.5.0 missed it: KNOWN_GAPS 38)","pass":true,"error":"429 {\"status\":429,...}","rule":"unavailable:cheap->fallback","nextModel":"thinkingmachines/inkling-2-mini"}
 {"test":"before the compaction Ultra's cache is estimated warm","pass":true,"call":2,"model":"strong","cacheWarm":true,"cachedTokens":21920}
 {"test":"the compaction summary goes to the cheap model at low effort","pass":true,"to":"cheap","rule":"direct-request-to-cheap","effort":"low"}
 {"test":"the summary request does not move the session off Ultra","pass":true,"from":"strong","to":"strong"}
@@ -17,4 +18,4 @@
 {"test":"a sub-task spec has goal, known facts, files and done-when, and nothing else from the parent","pass":true,"sections":["## Goal","## What the parent already knows","## Files to start from","## Done when"],"chars":377}
 {"test":"the spec is capped at subtasks.maxSpecChars","pass":true,"cappedAt":6000}
 {"test":"a sub-task child does not route or rewrite: Pi's own context handling, pinned model","pass":true,"registeredInChild":["tool_call"]}
-{"total":19,"failed":0}
+{"total":20,"failed":0}

@@ -1,0 +1,5 @@
+{"file":"traces/copier-org__copier-2646.decisions.jsonl","policy":"0.5.2","decisions":87,"sameDecision":87,"changed":0,"estimatesChecked":86,"sameEstimate":86}
+{"file":"traces/nesquena__hermes-webui-330_interface.decisions.jsonl","policy":"0.5.2","decisions":52,"sameDecision":52,"changed":0,"estimatesChecked":51,"sameEstimate":51}
+{"file":"traces/olofk__fusesoc-776_interface.decisions.jsonl","policy":"0.5.2","decisions":44,"sameDecision":44,"changed":0,"estimatesChecked":43,"sameEstimate":43}
+{"file":"traces/pyinfra-dev__pyinfra-1679_interface.decisions.jsonl","policy":"0.5.2","decisions":45,"sameDecision":45,"changed":0,"estimatesChecked":44,"sameEstimate":44}
+{"file":"traces/sigma67__ytmusicapi-909_interface.decisions.jsonl","policy":"0.5.2","decisions":47,"sameDecision":47,"changed":0,"estimatesChecked":46,"sameEstimate":46}

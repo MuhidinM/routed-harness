@@ -1,5 +1,5 @@
 {
-  "version": "0.5.1",
+  "version": "0.5.2",
   "updated": "2026-12-12",
   "pricesChecked": "2026-12-11, OpenRouter /api/v1/models list prices (reference prices; we pay $0 on free tiers)",
   "models": {

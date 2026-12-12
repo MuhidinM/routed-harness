@@ -56,8 +56,8 @@ export default function routedHarness(pi: ExtensionAPI) {
 	let pending: Decision | null = null;
 	let sentAt = 0;
 	let adviceCache: { key: string; advice: Advice } | null = null;
-	let needsContinue = false;
-	let errorContinues = 0; let lastCall = -1; let callOffset = 0; let compacted = false; pi.on("tool_call", async (e: any, ctx: any) => parentFloorGuard(off, policy, st, e, ctx)); // 0.5.1: call numbers keep counting across a compaction, retries keep theirs; floor paths opened only at the floor's tier
+	// 0.5.2: the main session's messages and tools are Pi's; the plugin adds only the delegate_subtask tool (below).
+	let lastCall = -1; let callOffset = 0; let compacted = false; // 0.5.1: call numbers keep counting across a compaction, retries keep theirs
 
 	const keyOf = (provider: string, id: string): ModelKey | null =>
 		Object.keys(policy.models).find((k) => policy.models[k].provider === provider && policy.models[k].id === id) ?? null;
@@ -219,15 +219,15 @@ export default function routedHarness(pi: ExtensionAPI) {
 		const usage = { input: u.input ?? 0, cacheRead: u.cacheRead ?? 0, cacheWrite: u.cacheWrite ?? 0, output: u.output ?? 0 };
 		pending.usage = { ...usage, latencyMs: Date.now() - sentAt, model: `${msg.provider}/${msg.model}`, stopReason: msg.stopReason, error: msg.errorMessage?.slice(0, 300) };
 		if (msg.stopReason !== "error") {
-			needsContinue = false; // the error was recovered (e.g. by Pi's own retry)
+			// a call that succeeded: its prompt is now cached on this model
 			cache.lastCall[k] = { at: Date.now(), promptTokens: usage.input + usage.cacheRead + usage.cacheWrite };
 			st.spentUsd += usageCost(policy, k, usage);
 		} else if (/\b(429|503|502|504|413)\b|quota|overloaded|high demand/i.test(msg.errorMessage ?? "")) { // 0.5.1: \b, not backspace characters (KNOWN_GAPS 38)
-			// Pi does not retry every provider error (a quota 429 ends the run). Mark the model as
-			// cooling down; agent_before_settle then asks Pi to continue, and route() picks the fallback.
+			// Mark the model as cooling down, so route() picks its fallback for the next call. Pi retries
+			// the error itself or ends the run; the plugin adds nothing to the conversation (0.5.2).
 			const quota = /quota|per day/i.test(msg.errorMessage ?? "");
 			st.unhealthyUntil[k] = Date.now() + (quota ? 6 * 3600_000 : 5 * 60_000);
-			needsContinue = true;
+			// (0.5.0-0.5.1 also asked Pi to continue a run the error had ended: see below)
 		}
 		tracer(ctx).write(pending);
 		addToTotals(pending);
@@ -243,17 +243,17 @@ export default function routedHarness(pi: ExtensionAPI) {
 		}
 	});
 
-	pi.on("agent_before_settle", async (event: any, ctx) => {
-		if (!needsContinue || off || errorContinues >= 3) return;
-		needsContinue = false;
-		errorContinues++;
-		tracer(ctx).write({ type: "error_continue", ts: new Date().toISOString(), task, unhealthy: st.unhealthyUntil, attempt: errorContinues });
-		// Pi needs a non-assistant message last to continue; this note is what the next model sees.
-		return {
-			entries: [...event.entries, { type: "custom_message", customType: "router-error-continue", content: "The previous model request failed with a provider error (rate limit or overload). Continue the task from where it stopped.", display: false }],
-			continue: true,
-		};
-	});
+	// 0.5.2: removed. In 0.5.0 and 0.5.1, when a provider error ended Pi's run, an agent_before_settle
+	// handler here appended a hidden "continue the task" note to the main session and asked Pi to go on
+	// (at most 3 per task). That was a message the plugin wrote into the main session's context, which
+	// the brief leaves to Pi outside sub-tasks. It never fired in a held-out run (no Best call errored).
+	// Now a run that a provider error ends simply ends, as in plain Pi; the error still cools the model
+	// down for the plugin's next decision. The 0.5.0 code is at tag freeze-0.5.0 (KNOWN_GAPS 13, 38).
+	//
+	//
+	//
+	//
+	//
 
 	pi.on("session_compact", async (event, ctx) => {
 		cache.resetAt = Date.now(); compacted = true; // a compaction is a cache reset: every model starts cold (0.5.1: call numbers continue after it)
@@ -380,17 +380,4 @@ function floorOfToolCall(policy: Policy, event: any) {
 	const args = event?.input ?? {};
 	const paths = ["path", "file_path", "filePath", "file"].map((k) => args[k]).filter((v): v is string => typeof v === "string");
 	return floorTier(policy, { touchedPaths: paths, userText: "" } as any);
-}
-
-/** 0.5.1. In the main session a floor applies from the call after a floor path first appears, so the
- *  call that first names one was chosen without it. If the model in use is below that floor, its file
- *  tool call on the path is blocked; the floor is kept for the task, and the next call (on the floor's
- *  tier) is told to redo the step. Only file tools with a path argument are checked: shell commands are not
- *  (KNOWN_GAPS 10), and nothing is checked when another model was picked by hand in place of router/auto. */
-function parentFloorGuard(off: boolean, policy: Policy, st: RouterState, event: any, ctx: any) {
-	if (off || !st.current || ctx?.model?.provider !== "router") return; // only while router/auto chooses the model
-	const floor = floorOfToolCall(policy, event);
-	if (floor.tier <= policy.models[st.current].tier) return;
-	if (floor.tier > (st.floor?.tier ?? 0)) st.floor = floor;
-	return { block: true, reason: `Router floor "${floor.name}" needs a tier ${floor.tier} model; this step ran on tier ${policy.models[st.current].tier}. Nothing was done. Repeat this step: the next call runs on a tier ${floor.tier} model.` };
 }

@@ -1,1 +1,0 @@
-{"test":"a tier-1 sub-task child cannot read a payments file","pass":true,"childCalls":["nvidia/nvidia/nemotron-3.5-lightning-30b-a3b toolUse","nvidia/nvidia/nemotron-3.5-lightning-30b-a3b stop"],"reply":"Router floor \"payments-and-auth\" needs a tier 2 model; this sub-task runs on tier 1. Do not open this path; report back so the parent handles it.","exitCode":0}

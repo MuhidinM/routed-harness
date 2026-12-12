@@ -1,6 +1,6 @@
 # Results
 
-A, B and Best on the five held-out tasks in [HELDOUT.md](HELDOUT.md), one run per task per configuration, policy 0.5.0 frozen before the list was posted (commit 97ea8d5, tag `freeze-0.5.0`; `main` now carries 0.5.1, which replays to the same decisions: see "Replay"). No other task is reported here. Every figure comes from the run files in `runs/A`, `runs/B` and `runs/Best` through `python scripts/results.py runs --collect --md runs/results-tables.md`; the tables below are that file.
+A, B and Best on the five held-out tasks in [HELDOUT.md](HELDOUT.md), one run per task per configuration, policy 0.5.0 frozen before the list was posted (commit 97ea8d5, tag `freeze-0.5.0`; `main` now carries 0.5.2, which replays to the same decisions: see "Replay"). No other task is reported here. Every figure comes from the run files in `runs/A`, `runs/B` and `runs/Best` through `python scripts/results.py runs --collect --md runs/results-tables.md`; the tables below are that file.
 
 | Config | What it is |
 |---|---|
@@ -58,7 +58,7 @@ Two caveats on the comparison with A:
 | B | 407 | 2 | nemotron-3.5-lightning-30b-a3b: 407 | 8.5 s | 2 of 405 | 3 (pyinfra, copier, ytmusicapi) | 0 | 5/5 trials |
 | Best | 275 | 0 | nemotron-3-ultra-550b-a55b: 216, nemotron-3.5-lightning-30b-a3b: 59 | 11.0 s | 2 of 275 | 0 | 0 | 5/5 trials |
 
-Errors: A hit 87 rate-limit errors (429) on Ultra: copier 4, hermes-webui 19, pyinfra 13, ytmusicapi 51. Pi retried each, and each used up a turn; on ytmusicapi the last one was still failing when the 100-turn cap stopped the run. B hit one 502 (hermes-webui) and one "Internal server error" (ytmusicapi), both recovered. Best had no provider errors, so its error rules, fallbacks and "continue" note never ran on held-out tasks. No call failed on 401 or 403.
+Errors: A hit 87 rate-limit errors (429) on Ultra: copier 4, hermes-webui 19, pyinfra 13, ytmusicapi 51. Pi retried each, and each used up a turn; on ytmusicapi the last one was still failing when the 100-turn cap stopped the run. B hit one 502 (hermes-webui) and one "Internal server error" (ytmusicapi), both recovered. Best had no provider errors, so its error rules and fallbacks never ran on held-out tasks, nor did the hidden "continue" note that 0.5.0 (the version that ran) would have appended to the main session after an error that ended Pi's run (0.5.2 removed it) (0.5.2 removed the note). No call failed on 401 or 403.
 
 ## Do the switch estimates hold against reported usage?
 
@@ -150,12 +150,12 @@ Best changed reasoning effort without changing model 26 times: 25 on Nemotron 3 
 
 ## Replay
 
-`scripts/replay.ts` feeds each Best record's inputs back through `decide()` with policy 0.5.0. It reproduces all 275 decisions (same model, same rule) and all 270 cost estimates, on all five tasks. So every decision in `traces/` follows from what the record says the policy saw. After the first grade the plugin moved to 0.5.1 (floor and policy-file fixes); replaying the same records through 0.5.1 also gives all 275 decisions and 270 estimates, so the fixes touch no held-out decision. Replay covers `decide()` only, and records keep 200 characters of task text: run on the full first message of all five tasks, the 0.5.1 task-text rule finds no floor path, and no held-out run had a compaction, provider error, catalog fallback or floor path (R10), so the changes in `index.ts` could not fire either. Outputs: `observations/raw/2026-12-12-replay-0.5.0.jsonl` and `-replay-0.5.1.jsonl`. `replay.ts` was written after the freeze, so the tag `freeze-0.5.0` does not have it; commit ca081e3 has it, with `plugin/` and `policy/` identical to the tag (`git diff freeze-0.5.0 ca081e3 -- plugin policy` is empty). To rerun:
+`scripts/replay.ts` feeds each Best record's inputs back through `decide()` with policy 0.5.0. It reproduces all 275 decisions (same model, same rule) and all 270 cost estimates, on all five tasks. So every decision in `traces/` follows from what the record says the policy saw. After the first grade the plugin moved to 0.5.1 (floor and policy-file fixes), and after the second to 0.5.2 (the main-session "continue" note and floor block removed; `decide()` unchanged); replaying the same records through 0.5.2 also gives all 275 decisions and 270 estimates, so the fixes touch no held-out decision. Replay covers `decide()` only, and records keep 200 characters of task text: run on the full first message of all five tasks, the 0.5.1 task-text rule finds no floor path, and no held-out run had a compaction, provider error, catalog fallback or floor path (R10), so the changes in `index.ts` could not fire either. Outputs: `observations/raw/2026-12-12-replay-0.5.0.jsonl` and `-replay-0.5.2.jsonl`. `replay.ts` was written after the freeze, so the tag `freeze-0.5.0` does not have it; commit ca081e3 has it, with `plugin/` and `policy/` identical to the tag (`git diff freeze-0.5.0 ca081e3 -- plugin policy` is empty). To rerun:
 
 ```
 mkdir v050-replay && git archive ca081e3 plugin policy scripts traces | tar -x -C v050-replay
 (cd v050-replay && for f in traces/*.decisions.jsonl; do node --experimental-strip-types --no-warnings scripts/replay.ts $f; done)
-for f in traces/*.decisions.jsonl; do node --experimental-strip-types --no-warnings scripts/replay.ts $f; done   # 0.5.1, at main
+for f in traces/*.decisions.jsonl; do node --experimental-strip-types --no-warnings scripts/replay.ts $f; done   # 0.5.2, at main
 ```
 
 Prices and thresholds are the same in both: `git diff freeze-0.5.0 main -- policy` changes only `version` and `updated`.
@@ -188,4 +188,4 @@ Prices are list prices for the models' paid tiers: Nemotron 3 Ultra $0.30 / $1.2
 - Every configuration: Pi 1.8.0, Harbor 0.28.0, the same Pi settings and model definitions, 100 turns per task.
 - Harness differences before the agent's first model call, and attempts stopped and not reported: KNOWN_GAPS.md items 29 and 30. Harbor reran no trial (`n_retries` 0 in every job).
 - Free tiers: queueing and rate limits on NVIDIA build add latency a paid endpoint would not.
-- Plugin and policy 0.5.0 (tag `freeze-0.5.0`). The 0.5.1 changes made after the first grade (POLICY.md "Changes") were not run on these tasks; replaying the held-out records through 0.5.1 gives the same 275 decisions and 270 estimates (`scripts/replay.ts`).
+- Plugin and policy 0.5.0 (tag `freeze-0.5.0`). The 0.5.1 and 0.5.2 changes made after the first and second grades (POLICY.md "Changes") were not run on these tasks; replaying the held-out records through 0.5.2 gives the same 275 decisions and 270 estimates (`scripts/replay.ts`).
