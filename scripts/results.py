@@ -109,7 +109,11 @@ def analyse(job: Path, ids: list[str], P: dict) -> dict:
             if prev_key >= (reward is not None, res.get("finished_at") or ""):
                 continue
         tasks[name] = {"finished": res.get("finished_at"), "trial": d.name, "reward": reward, "passed": (reward or 0) >= 1, "wall": wall, "calls": calls,
-                       "switches": sum(1 for r in decisions if r.get("switched")), "decisions": len(decisions),
+                       # Switches of the agent loop's model (what the 6-switch guard counts); sub-tasks on another
+                       # model and compaction summaries are counted apart, as the receipt counts them all together.
+                       "switches": sum(1 for r in decisions if r.get("switched") and r.get("level") == "call" and r.get("reason") != "direct"),
+                       "switches_other": sum(1 for r in decisions if r.get("switched") and not (r.get("level") == "call" and r.get("reason") != "direct")),
+                       "decisions": len(decisions),
                        "exception": (res.get("exception_info") or {}).get("exception_type"),
                        "dir": d, "decision_records": decisions, "harbor_match": harbor_match,
                        "trial_wall": (ts(res["finished_at"]) - ts(res["started_at"])).total_seconds() if res.get("started_at") and res.get("finished_at") else None}
@@ -144,8 +148,10 @@ def analyse(job: Path, ids: list[str], P: dict) -> dict:
         "per_passed": (total / passed) if passed else None,
         "cache_hit": read / prompt if prompt else 0.0,
         "median_latency_s": statistics.median(lat) / 1000 if lat else None,
+        "p90_latency_s": sorted(lat)[int(0.9 * (len(lat) - 1))] / 1000 if lat else None,
+        "over_target": sum(1 for x in lat if x > POLICY_JSON["latencyTargetSecPerCall"] * 1000), "n_lat": len(lat),
         "median_wall_s": statistics.median(walls) if walls else None, "total_wall_s": sum(walls),
-        "calls": len(allcalls), "switches": sum(t["switches"] for t in present), "mix": mix,
+        "calls": len(allcalls), "switches": sum(t["switches"] for t in present), "switches_other": sum(t["switches_other"] for t in present), "mix": mix,
     }
 
 
@@ -243,7 +249,7 @@ def markdown(res: dict, ids: list[str], P: dict) -> str:
         c = r["cost"]
         split = "n/a (0 passed)" if not r["passed"] else (
             f"${f(r['per_passed'])} (${f(c['cached']/r['passed'])} / ${f(c['uncached']/r['passed'])} / ${f(c['output']/r['passed'])})")
-        L.append(f"| {cfg} | {r['passed']}/{r['n']} | $0 | {split} | ${c['total']:.4f} | {r['cache_hit']:.1%} | {f(r['median_latency_s'],1)} s | {f(r['median_wall_s'],0)} s | {r['switches']} |")
+        L.append(f"| {cfg} | {r['passed']}/{r['n']} | $0 | {split} | ${c['total']:.4f} | {r['cache_hit']:.1%} | {f(r['median_latency_s'],1)} s | {f(r['median_wall_s'],0)} s | {r['switches']}{f" (+{r['switches_other']} sub-task or summary)" if r.get('switches_other') else ""} |")
     L += ["", "| Task | " + " | ".join(f"{c}: reward, LLM calls, list $, agent time" for c in res) + " |",
           "|---|" + "---|" * len(res)]
     for i in ids:
@@ -256,12 +262,12 @@ def markdown(res: dict, ids: list[str], P: dict) -> str:
             rew = "no result (" + (t["exception"] or "?") + ")" if t["reward"] is None else f"{t['reward']:g}"
             cells.append(f"{rew}, {len(t['calls'])}, ${sum(call_cost(c, P) for c in t['calls']):.4f}, {f(t['wall'],0)} s")
         L.append(f"| `{i}` | " + " | ".join(cells) + " |")
-    L += ["", "| Config | LLM calls | Calls that errored | Model mix (calls) | Harbor retries | Harbor's token totals match `pi.txt` |", "|---|---|---|---|---|---|"]
+    L += ["", "| Config | LLM calls | Calls that errored | Model mix (calls) | Latency p90 | Calls over the 60 s target | Harbor retries | Harbor's token totals match `pi.txt` |", "|---|---|---|---|---|---|---|---|"]
     for cfg, r in res.items():
         nerr = sum(1 for i in ids if r["tasks"].get(i) for c in r["tasks"][i]["calls"] if c["error"])
         mix = ", ".join(f"{k.split('/')[-1]}: {v}" for k, v in sorted(r["mix"].items(), key=lambda kv: -kv[1]))
         hm = [r["tasks"][i]["harbor_match"] for i in ids if r["tasks"].get(i)]
-        L.append(f"| {cfg} | {r['calls']} | {nerr} | {mix} | {r.get('retries', 0)} | {sum(1 for x in hm if x)}/{len(hm)} trials |")
+        L.append(f"| {cfg} | {r['calls']} | {nerr} | {mix} | {f(r['p90_latency_s'],1)} s | {r['over_target']} of {r['n_lat']} | {r.get('retries', 0)} | {sum(1 for x in hm if x)}/{len(hm)} trials |")
     if "Best" in res:
         ec = estimate_check(res["Best"], P)
         if ec.get("n"):
@@ -337,7 +343,7 @@ def main() -> None:
         pp = r["per_passed"]
         split = "n/a (0 passed)" if not r["passed"] else (
             f"${f(pp)} (${f(c['cached']/r['passed'])} / ${f(c['uncached']/r['passed'])} / ${f(c['output']/r['passed'])})")
-        print(f"| {cfg} | {r['passed']}/{r['n']} | ${c['total']:.4f} | {split} | $0 | {r['cache_hit']:.1%} | {f(r['median_latency_s'],1)} s | {f(r['median_wall_s'],0)} s | {r['switches']} |")
+        print(f"| {cfg} | {r['passed']}/{r['n']} | ${c['total']:.4f} | {split} | $0 | {r['cache_hit']:.1%} | {f(r['median_latency_s'],1)} s | {f(r['median_wall_s'],0)} s | {r['switches']}{f" (+{r['switches_other']} sub-task or summary)" if r.get('switches_other') else ""} |")
     print()
     for cfg, r in res.items():
         print(f"{cfg}: total list cost ${r['cost']['total']:.4f}, {r['calls']} calls, missing ids: {r['missing'] or 'none'}, mix {r['mix']}")

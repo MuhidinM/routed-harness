@@ -1,0 +1,17 @@
+{
+  "task": "2026-12-12-06-50-02-01a26904-075a-75e7-9e7e-7939fa87bfc1",
+  "policy": "0.5.0",
+  "engine": "rules",
+  "calls": 45,
+  "switches": 6,
+  "modelMix": {
+    "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b": 17,
+    "nvidia/nvidia/nemotron-3-ultra-550b-a55b": 28
+  },
+  "actualSpendUsd": 0,
+  "referenceCostUsd": 0.076797,
+  "cacheHitRate": 0.8449,
+  "estimatedCostPinnedToA_usd": 0.108076,
+  "estimateNote": "ESTIMATE: the same tokens priced at the pinned model's rates; cache reads count as full input when the pinned route does not cache. Not a measured run.",
+  "costCeilingStop": false
+}

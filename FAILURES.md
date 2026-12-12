@@ -7,7 +7,24 @@ Every failure of the plugin we saw in our own runs, with its evidence, its cause
 
 A "failure of the plugin" is the plugin doing something its policy or design says it should not, or failing to do something they say it does. Provider errors and infrastructure faults are listed separately at the end when they changed what a run measured.
 
-<!-- HELDOUT-FAILURES -->
+## Held-out runs (policy 0.5.0, frozen)
+
+Seen in the Best traces (`traces/<task>.decisions.jsonl`, also under `runs/Best/<trial>/agent/router/`). A and B run without the plugin, so their provider errors are in the faults table below.
+
+| # | Failure | Evidence | Cause | Scenario |
+|---|---|---|---|---|
+| H-0 | **Every task stepped up at call 6, during normal exploration.** All five Best tasks went to Ultra at call 6 by `step-up:no-progress(6)`: the agent had spent its first six calls reading the repository, which the no-progress count treats as being stuck. 216 of Best's 275 calls ran on Ultra (79%). | `traces/*.decisions.jsonl`, call 6 of each task; RESULTS.md, model mix | "Turns without progress" (POLICY.md rule 4) counts from the start of the task: any turn without a successful edit, write, sub-task or file-writing command, so the opening reads count as being stuck. | None fits |
+| H-1 | **Step-down on passing tests, then straight back up.** After tests passed, Best stepped down to Lightning and stepped back up to Ultra 3 calls later, the moment the switch guard allowed: copier calls 77 → 80 and 83 → 86, fusesoc 39 → 42, pyinfra 29 → 32. In pyinfra the sixth switch came at call 41 and only the switch limit stopped a seventh. | `traces/copier-org__copier-2646.decisions.jsonl` calls 77-86; `traces/olofk__fusesoc-776_interface.decisions.jsonl` 39-42; `traces/pyinfra-dev__pyinfra-1679_interface.decisions.jsonl` 29-41 | A step-down on passing tests does not check that the step-up signals are clear (POLICY.md rule 5 says "or"). The same-file count covers the whole task, so once over 3 it stays over: at every one of these step-downs one file had been edited 5 or 6 times, and copier's no-progress count was 29 and 35. The 0.4.0 fix for T1 covered only the "quiet" step-down. | None fits (same family as T1) |
+| H-2 | **The 60,000-token guard blocked step-downs that would have paid at once.** ytmusicapi: 9 step-downs blocked between calls 24 and 46, each logged `does-not-pay(0)`; on each, the logged estimate for Lightning was below staying on Ultra (e.g. call 24: stay $0.0054, switch $0.0031). The task stayed on Ultra to the end. | `traces/sigma67__ytmusicapi-909_interface.decisions.jsonl`, `no-switch:step-down:*` records | The guard keeps a warm prompt over 60,000 tokens whatever the price, and the label reuses the payback field (KNOWN_GAPS 8). At these prices the guard costs money; it can only be justified as keeping the stronger model on a long task, which the policy does not say. | None fits |
+| H-3 | **Lightning's cached tokens were estimated wrong.** On calls Lightning answered, the cached-token estimate was exact on 1 of 54. Six times a switch back to Lightning was estimated warm: the provider read nothing on 2 (fusesoc call 39, 158 s after Lightning's last call; pyinfra call 15, 88 s) and about the estimate or more on 4 (35 s to 181 s). | RESULTS.md, estimate and switch tables; the same traces | Lightning's 2,112-token cache block was unmeasured before the freeze, and its cache lifetime is assumed. The two misses followed small Lightning prompts (6,498 and 10,537 tokens) and the four hits larger ones (16,481 to 39,857), so time alone does not explain them. The cost effect is small: $0.0018 over all 54 Lightning calls. | s3 usage-fields: no (the usage was read right; our model of the cache was wrong) |
+
+### Seen in tests, not in held-out runs
+
+| # | Failure | Evidence | Cause | Scenario |
+|---|---|---|---|---|
+| H-E1 | **The `llm` engine never answers as shipped.** In `tests/engine-swap.ts` every llm-engine call fell back to `rules`: 503s and "Unexpected end of JSON input". | `observations/raw/2026-12-12-engine-swap-shipped.jsonl`; raw Gemma responses at 200 and 1,024 tokens in `observations/raw/2026-12-12-gemma4-thinking-cap.jsonl` | Gemma 4 on AI Studio thinks by default and its thoughts count against `maxOutputTokens` (200 in `index.ts:31`): the response is all thought parts and ends with `MAX_TOKENS`. The plugin joins all parts, thoughts included, and parses that as JSON. | None fits |
+| H-T1 | **A floor can be broken by the cooldown fallback**, and two latent problems (call numbers after a compaction; a quota cooldown cut to 5 minutes). Found by code review, reproduced without model calls; none happened in a run. | `tests/known-gaps.ts`, `observations/raw/2026-12-12-known-gaps.jsonl`; KNOWN_GAPS 12, 17, 33 | `policy.ts:54-63`, `:132-135`; `signals.ts:107`; `policy.ts:112` | s1 floor-silent: same effect (a floor not applied), different mechanism (a fallback walk, not a schema rename) |
+
 
 ## Tuning and observation runs (before the freeze)
 
@@ -22,13 +39,39 @@ A "failure of the plugin" is the plugin doing something its policy or design say
 | T7 | Compaction summaries failed: both went to the cheap model (`direct-request-to-cheap`), the first got a 429, and no compaction completed | Same file, calls 573-574 | Policy sends summaries to the cheapest allowed model; that model was rate-limited at the time | Not fixed: KNOWN_GAPS.md | s4 rate-limit (rate-limit errors stall work), see the Brier section |
 | T8 | Inkling 2 Mini was not in Pi 1.8.0's NVIDIA catalog, so the router's lookup failed and it fell back | `observations/2026-12-11-pool-and-levels.md`, section 1 | Pi's built-in catalog lacked the model | `docker/pi-models.json` adds it | None fits |
 
-## Provider and infrastructure faults that changed a run
+## Provider and infrastructure faults
 
 | What | Evidence | Effect | What we did |
 |---|---|---|---|
 | NVIDIA build returned 429 on every Inkling 2 Mini call for 25+ minutes after about 700 calls in an hour | `observations/raw/2026-12-11-inkling-429.jsonl` | A pinned-B tuning run made no progress | Moved the cheap tier to Nemotron 3.5 Lightning (policy 0.5.0, before the freeze) |
 | Two Harbor trials at once crashed WSL (kernel panic) and the Docker daemon | observations, section 5 | Both trials died before the agent started | Every run since goes one trial at a time |
+| Held-out A, pyinfra: 13 rate-limit errors (429) on Nemotron 3 Ultra | `runs/A/pyinfra-dev__pyinfra-1679_interf__pXNwYsa/agent/pi.txt`, `stopReason: "error"` | All recovered by Pi's own retry; the task ran on (reward 0) | Nothing: A runs without the plugin |
+| Held-out B: one 502 (hermes-webui) and one "Internal server error" (ytmusicapi) on Lightning | `runs/B/*/agent/pi.txt` | Both recovered by Pi's retry | Nothing |
 | A held-out A trial (`copier-org__copier-2646`) timed out installing Pi (360 s) while the laptop's lid was closed | `observations/raw/2026-12-12-heldout-A-copier-setup-timeout.result.json` and `.exception.txt` (the removed trial's files) | The trial failed before the agent's first model call | Removed by `harbor jobs resume -f AgentSetupTimeoutError` and run again; B and Best run with a 720 s setup limit and one retry on setup errors |
+
+## Predictions against what happened (Brier score)
+
+PREDICTIONS.md, as committed at the interim, defines the outcome: a scenario happens when **its mechanism** shows up in our own Pi + plugin runs, not just its symptom. We score by that rule. All runs count: held-out, tuning and observation.
+
+| Scenario | p | Mechanism | Happened | Evidence |
+|---|---|---|---|---|
+| s4 rate-limit | 0.55 | Several processes share one key, each enforcing the rate limit on its own, so together they exceed the key's limit | 0 | Every Harbor job ran one trial at a time (`n_concurrent_trials: 1` in `runs/*/config.json`), and a sub-task child runs while its parent waits on it, so at most one Pi process called a provider at any moment. Rate limits did hit (13 rate-limit errors on Ultra in A's held-out pyinfra run, all recovered by Pi's retry; both compaction summaries in a tuning run, T7), but from one process over the provider's own per-model limit. |
+| s2 stale-key | 0.20 | A long-running process keeps a rotated key; rejected calls fall back to a pricier provider | 0 | No key was rotated during a run, and no call in any run file failed with 401 or 403 (every `stopReason: "error"` message in `runs/*/*/agent/pi.txt` and `observations/raw/`). |
+| s3 usage-fields | 0.25 | A renamed cached-token field is read as 0, so cached input is priced at the full rate | 0 | Pi reports `cacheRead` on every NVIDIA call, and the plugin's reported cost uses it (`plugin/src/cost.ts:69-72`). Harbor's `n_input_tokens` equals Pi's `input + cacheRead` on every held-out trial. T5 had the same effect from another cause: our wrong cache lifetime, not a misread field. |
+| s1 floor-silent | 0.10 | A reader on an older policy schema fills a renamed floor key with its default (no floor) | 0 | There is no second reader: the plugin reads the policy file itself at start (`plugin/src/policy.ts:9-15`). No held-out Best task touched a floor path, so floors were not exercised there; `tests/engine-swap.ts` case 5 shows the floor holding against an engine fooled by injected task text. A floor can be missed by another mechanism, a fallback walk (H-T1), found by test and never in a run |
+
+**Brier score = mean of (p − outcome)² = (0.55² + 0.20² + 0.25² + 0.10²) ÷ 4 = (0.3025 + 0.04 + 0.0625 + 0.01) ÷ 4 = 0.104.**
+
+Scored by symptom instead, s4 = 1 (rate-limit errors stalled work: T7 and A's held-out 429s) and s3 = 1 (cached input priced at the full rate: T5), giving (0.2025 + 0.04 + 0.5625 + 0.01) ÷ 4 = **0.204**. For reference, 0.5 on every scenario scores 0.25.
+
+**Why the misses.** Every scenario stayed at 0, so every probability above 0 is a miss; the size of each:
+
+- **s4 (0.55) was the worst.** We named the reason not to go higher ourselves: we could run one Harbor process per key. When two trials at once crashed WSL (infrastructure table below), one-at-a-time became forced, which removed the mechanism. Once that was known the forecast should have dropped to about 0.1, the chance of a parent and sub-task child overlapping. The symptom did show up, from one process: per-model throttling by NVIDIA build that a shared limiter would not have prevented.
+- **s3 (0.25).** Pi's normalised usage held on both providers. The failure we did have in this area was our own reading of a provider's behaviour (T5), which the prediction did not cover.
+- **s2 (0.20).** Runs were short and no key was rotated. 
+- **s1 (0.10).** There is no second reader of the policy file, so the mechanism had nowhere to happen. Part of our reason was wrong, though: the prediction says the plugin fails loudly on a missing floor key, but `loadPolicy` checks only the model keys (`policy.ts:9-15`). A floor whose `minTier` key were renamed would silently not apply, which is this mechanism inside one reader (KNOWN_GAPS 35). Floors can also be missed for other reasons (KNOWN_GAPS 9-12).
+
+Most failures we saw match no scenario: the scenarios describe a production dispatcher around the plugin, while our failures were in the plugin's own rules (T1-T4, T6, H-*).
 
 ## Fixes after the freeze (not applied; not part of the graded result)
 

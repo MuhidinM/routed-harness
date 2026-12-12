@@ -11,7 +11,7 @@ Tuning-run records (not held-out) are in `observations/raw/`.
 | `call` | Number of assistant messages in Pi's context before this call (0 = first). It would restart lower after a compaction (none happened). `-1` for a sub-task. | `plugin/src/signals.ts:107` |
 | `reason` | Why Pi asked for a model: `user` (new turn), `continuation`, `retry` (after a provider error), `direct` (a request outside the agent loop, such as a compaction summary), `subtask` | Pi, passed to `route()` |
 | `level` | `call` (between LLM calls) or `subtask` (fresh context with a written spec) | `plugin/src/index.ts:181`, `:343` |
-| `engine`, `advice` | The engine's name and its advice: tier, effort, confidence, and why. Advice only; the policy decides. | `plugin/src/engines.ts:10-28` |
+| `engine`, `advice` | The engine's name and its advice: tier, effort, confidence, and why. Advice only; the policy decides. The engine is asked again only when one of its counts changes, with turns without progress capped at 6 (`index.ts:147`), so `advice` can come from an earlier call: in ytmusicapi call 14 its `why` says "8 turns without an edit" while `signals.turnsWithoutProgress` is 14. | `plugin/src/engines.ts:10-28` |
 | `signals` | What the policy saw: failed commands and failing test runs in the last 8 tool results, most edits to one file, turns since the last successful edit, touched paths, estimated prompt size (`prefixTokens`) | `plugin/src/signals.ts:63-117` |
 | `from` → `to`, `effort` | Model key before and after (`strong` = Nemotron 3 Ultra, `cheap` = Nemotron 3.5 Lightning; backups in POLICY.md) | `plugin/src/index.ts:164-174` |
 | `rule` | The policy rule that fired (table below) | `plugin/src/policy.ts:70-184` |
@@ -38,7 +38,7 @@ Other record types: `plugin_loaded` (first line; `harbor` is set inside a Harbor
 | `step-down:tests-pass`, `step-down:quiet` | Back to cheap after tests pass, or after 6 calls on strong with no step-up signal, if the switch pays back within 4 calls | `policy.ts:166-177` |
 | `no-switch:step-down:…-does-not-pay(n)` | A step-down was wanted but would not pay back in time (or the warm prefix is over 60,000 tokens) | `policy.ts:178-179` |
 | `no-switch:guard` | Fewer than 3 calls since the last switch, or 6 switches used | `policy.ts:149`, `:183` |
-| `stay` | Nothing fired | `policy.ts:183` |
+| `stay` | Nothing fired, or a step-down was due but the engine advised strong at confidence ≥ 0.6 (no `no-switch:` label is written then; the record's `advice` and `signals.testsPassedSinceStepUp` show it) | `policy.ts:172-173`, `:183` |
 
 ## Answering "which model ran, why, and what staying would have cost"
 
