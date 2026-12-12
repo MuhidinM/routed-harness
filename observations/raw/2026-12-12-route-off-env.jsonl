@@ -1,0 +1,7 @@
+{"ts":"2026-12-12T08:31:00.158Z","event":"sent","message":"Create a file hello.txt containing the word hi, then show it with cat. Reply in one short sentence."}
+{"ts":"2026-12-12T08:31:00.892Z","event":"response","success":true,"disposition":"started"}
+{"ts":"2026-12-12T08:31:03.670Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3-ultra-550b-a55b","stopReason":"toolUse","usage":{"input":1835,"output":67,"cacheRead":0,"cacheWrite":0,"reasoning":32,"totalTokens":1902,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":""}
+{"ts":"2026-12-12T08:31:07.786Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3-ultra-550b-a55b","stopReason":"stop","usage":{"input":1920,"output":37,"cacheRead":0,"cacheWrite":0,"reasoning":23,"totalTokens":1957,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":"Created hello.txt with \"hi\" and displayed its contents."}
+{"ts":"2026-12-12T08:31:09.289Z","event":"sent","message":"/route"}
+{"ts":"2026-12-12T08:31:09.292Z","event":"notify","message":"No routing decisions yet."}
+{"ts":"2026-12-12T08:31:09.299Z","event":"response","success":true,"disposition":"handled"}

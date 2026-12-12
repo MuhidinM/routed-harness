@@ -33,7 +33,7 @@ This is the rule book the router follows. The models, prices, thresholds and lim
 |---|---|---|
 | `payments-and-auth` | `payments`, `auth`, `billing` or `security` appears as a path segment (at the start, or right after a `/`) in a path the agent passed to a tool (read, edit, write, ls and others with a `path`-style argument; the 50 paths most recently seen for the first time), or in the latest user message | Tier 2 (strong) |
 
-A floor wins over step-down, the cost ceiling, error fallbacks and compaction summaries. If no model at the floor's tier is available, the call stays on a model at that tier and may fail rather than run below the floor. Files touched only through shell commands do not count. Where a floor can still be missed is in KNOWN_GAPS.md (items 9-12): a fallback for a model missing from Pi's catalog, a sub-task, a path that drops out of the 50, and one code bug: if the cheap model is cooling down after errors at the moment a floor first applies, and Nemotron 3 Ultra is cooling down too, the call goes to the cheap model instead of Gemini 3.8 Flash.
+A floor wins over step-down, the cost ceiling, error fallbacks and compaction summaries. If no model at the floor's tier is available, the call stays on a model at that tier and may fail rather than run below the floor. Files touched only through shell commands do not count. Where a floor can still be missed is in KNOWN_GAPS.md (items 9-12): a fallback for a model missing from Pi's catalog, a sub-task, a path that drops out of the 50, and one code bug: if the current model is a cheap backup (Inkling or Gemma) cooling down after errors at the moment a floor first applies, and Nemotron 3 Ultra is cooling down too, the call goes to Lightning instead of Gemini 3.8 Flash.
 
 ## 4. When to step up to the strong model
 
@@ -123,7 +123,7 @@ These are part of the policy but are not numbers in the JSON file:
 ## Changes
 
 - **Text only, 2026-12-12:** after the held-out freeze, this page was corrected twice to say what the 0.5.0 code does (floors and their one bug, rules 4 and 7, sub-tasks, compaction, engines, "Fixed in code"). No rule, number or code changed.
-- **0.5.0** (2026-12-11): cheap model changed to Nemotron 3.5 Lightning (NVIDIA build throttled Inkling 2 Mini with 429s after about 700 calls); Inkling becomes the first cheap backup; Nemotron 3 Ultra is treated as caching, in 4,384-token blocks (seen in a tuning run); a 100-turn cap per task for every configuration.
+- **0.5.0** (2026-12-11): cheap model changed to Nemotron 3.5 Lightning (NVIDIA build throttled Inkling 2 Mini with 429s after 548 calls in 45 minutes); Inkling becomes the first cheap backup; Nemotron 3 Ultra is treated as caching, in 4,384-token blocks (seen in a tuning run); a 100-turn cap per task for every configuration.
 - **0.4.0** (2026-12-11, from a tuning run on SWE-rebench task BerriAI__litellm-14715): the cost ceiling stops the task instead of pinning the cheap model (it had kept a looping agent running for 314 more calls); step-down needs every step-up signal to be clear (the router had stepped down and back up every 6 calls, using all 6 switches by call 37); shell commands that write files count as progress.
 - **0.3.0** (2026-12-11): pool changed to Nemotron 3 Ultra and Inkling 2 Mini on NVIDIA build (Gemini 4 Hydrogen's free tier allows 20 requests a day); floors also hold on 413 errors and compaction summaries.
 

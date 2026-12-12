@@ -5,4 +5,4 @@ node_modules/
 .DS_Store
 traces/dev/
 .router/
-runs-aborted/
+# runs-aborted/ is committed: held-out attempts stopped before a result (KNOWN_GAPS 30)

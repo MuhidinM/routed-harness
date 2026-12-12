@@ -1,0 +1,31 @@
+{"ts":"2026-12-12T08:30:23.400Z","event":"sent","message":"Create a file hello.txt containing the word hi, then show it with cat. Reply in one short sentence."}
+{"ts":"2026-12-12T08:30:24.186Z","event":"response","success":true,"disposition":"started"}
+{"ts":"2026-12-12T08:30:28.018Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3.5-lightning-30b-a3b","stopReason":"toolUse","usage":{"input":1835,"output":265,"cacheRead":0,"cacheWrite":0,"reasoning":229,"totalTokens":2100,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":""}
+{"ts":"2026-12-12T08:30:28.816Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3.5-lightning-30b-a3b","stopReason":"toolUse","usage":{"input":2122,"output":32,"cacheRead":0,"cacheWrite":0,"reasoning":5,"totalTokens":2154,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":""}
+{"ts":"2026-12-12T08:30:29.948Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3.5-lightning-30b-a3b","stopReason":"stop","usage":{"input":60,"output":16,"cacheRead":2112,"cacheWrite":0,"reasoning":7,"totalTokens":2188,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":"Created hello.txt with \"hi\"."}
+{"ts":"2026-12-12T08:30:29.955Z","event":"notify","message":"Route receipt: 3 calls, 0 switches, ref $0.000272 vs ~$0.001707 pinned (estimate). /work/.router/2026-12-12-08-30-24-01a2695f-ebf9-7280-b81c-907adbd09f64.receipt.json"}
+{"ts":"2026-12-12T08:30:31.452Z","event":"sent","message":"/route"}
+{"ts":"2026-12-12T08:30:31.459Z","event":"notify","message":"#0 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because start-cheap; engine said tier 1 @0.70: no signals.\n#1 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because stay; engine said tier 1 @0.70: no signals.\n#2 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because stay; engine said tier 1 @0.70: no signals."}
+{"ts":"2026-12-12T08:30:31.473Z","event":"response","success":true,"disposition":"handled"}
+{"ts":"2026-12-12T08:30:32.986Z","event":"sent","message":"/route off"}
+{"ts":"2026-12-12T08:30:33.000Z","event":"notify","message":"Routing off. Pinned to nvidia/nemotron-3-ultra-550b-a55b."}
+{"ts":"2026-12-12T08:30:33.008Z","event":"response","success":true,"disposition":"handled"}
+{"ts":"2026-12-12T08:30:34.517Z","event":"sent","message":"Run ls and reply with the file names only."}
+{"ts":"2026-12-12T08:30:34.525Z","event":"response","success":true,"disposition":"started"}
+{"ts":"2026-12-12T08:30:37.196Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3-ultra-550b-a55b","stopReason":"toolUse","usage":{"input":1966,"output":40,"cacheRead":0,"cacheWrite":0,"reasoning":15,"totalTokens":2006,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":""}
+{"ts":"2026-12-12T08:30:39.587Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3-ultra-550b-a55b","stopReason":"stop","usage":{"input":2025,"output":12,"cacheRead":0,"cacheWrite":0,"reasoning":8,"totalTokens":2037,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":"hello.txt"}
+{"ts":"2026-12-12T08:30:39.590Z","event":"notify","message":"Route receipt: 3 calls, 0 switches, ref $0.000272 vs ~$0.001707 pinned (estimate). /work/.router/2026-12-12-08-30-24-01a2695f-ebf9-7280-b81c-907adbd09f64.receipt.json"}
+{"ts":"2026-12-12T08:30:41.092Z","event":"sent","message":"/route"}
+{"ts":"2026-12-12T08:30:41.098Z","event":"notify","message":"#0 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because start-cheap; engine said tier 1 @0.70: no signals.\n#1 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because stay; engine said tier 1 @0.70: no signals.\n#2 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because stay; engine said tier 1 @0.70: no signals."}
+{"ts":"2026-12-12T08:30:41.106Z","event":"response","success":true,"disposition":"handled"}
+{"ts":"2026-12-12T08:30:42.621Z","event":"sent","message":"/route on"}
+{"ts":"2026-12-12T08:30:42.627Z","event":"notify","message":"Routing on (router/auto)."}
+{"ts":"2026-12-12T08:30:42.644Z","event":"response","success":true,"disposition":"handled"}
+{"ts":"2026-12-12T08:30:44.158Z","event":"sent","message":"Delete hello.txt, then reply done."}
+{"ts":"2026-12-12T08:30:44.166Z","event":"response","success":true,"disposition":"started"}
+{"ts":"2026-12-12T08:30:45.144Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3.5-lightning-30b-a3b","stopReason":"toolUse","usage":{"input":2032,"output":59,"cacheRead":0,"cacheWrite":0,"reasoning":32,"totalTokens":2091,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":""}
+{"ts":"2026-12-12T08:30:45.786Z","event":"assistant","provider":"nvidia","model":"nvidia/nemotron-3.5-lightning-30b-a3b","stopReason":"stop","usage":{"input":2110,"output":9,"cacheRead":0,"cacheWrite":0,"reasoning":5,"totalTokens":2119,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}},"text":"Done."}
+{"ts":"2026-12-12T08:30:45.794Z","event":"notify","message":"Route receipt: 5 calls, 0 switches, ref $0.00049 vs ~$0.003032 pinned (estimate). /work/.router/2026-12-12-08-30-24-01a2695f-ebf9-7280-b81c-907adbd09f64.receipt.json"}
+{"ts":"2026-12-12T08:30:47.290Z","event":"sent","message":"/route 3"}
+{"ts":"2026-12-12T08:30:47.296Z","event":"notify","message":"#2 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because stay; engine said tier 1 @0.70: no signals.\n#5 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because stay; engine said tier 1 @0.70: no signals.\n#6 Stayed on cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because stay; engine said tier 1 @0.70: no signals."}
+{"ts":"2026-12-12T08:30:47.306Z","event":"response","success":true,"disposition":"handled"}

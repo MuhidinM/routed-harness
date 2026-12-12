@@ -1,6 +1,6 @@
 # Held-out tasks
 
-Posted by the lead tutor in #all-announcement on 2026-12-11 at 14:33 EAT (11:33 UTC). Copied unchanged. Every configuration (A, B, Best) runs these five from the `swe-rebench/swe-rebench-leaderboard` dataset on Harbor 0.28.0.
+Posted by the lead tutor in #all-announcement on 2026-12-11 at 14:33 EAT (11:33 UTC). The five ids exactly as posted, in the posted order; the numbering and the freeze note below are ours. Every configuration (A, B, Best) runs these five from the `swe-rebench/swe-rebench-leaderboard` dataset on Harbor 0.28.0.
 
 1. nesquena__hermes-webui-330_interface
 2. pyinfra-dev__pyinfra-1679_interface

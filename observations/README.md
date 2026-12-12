@@ -14,11 +14,15 @@ These are the "behaviour you observed yourself" the interim Realism row asks for
 | `raw/2026-12-12-gemma4-thinking-cap.jsonl` | Gemma 4's thoughts filling a 200-token output cap |
 | `raw/2026-12-12-heldout-A-copier-setup-timeout.*` | The held-out A trial that failed while installing Pi, before its rerun |
 | `whatif/policy-0.5.1-candidate.json` | A candidate policy checked by replay; not the policy that ran |
+| `raw/2026-12-11-nvidia-throttle-calls.jsonl` | Every call of four tuning runs on 12-11 (time, model, outcome): Inkling 2 Mini's 429s after 548 calls, other models answering on the same key |
+| `raw/2026-12-12-route-command.jsonl`, `raw/2026-12-12-route-command-router/` | A container session in Pi's RPC mode (`tests/route-rpc.mjs`): what `/route`, `/route off`, `/route on` print, which model answered each call, and the router's records and receipt |
+| `raw/2026-12-12-route-off-env.jsonl` | The same with `ROUTER_OFF=1` from the start |
+| `../runs-aborted/` | Held-out attempts stopped before a result (KNOWN_GAPS 30) |
 
 ## Answers to the open questions
 
 1. Yes (platform tests, section 1).
-2. On Nemotron 3 Ultra, yes in every case in our logs (RESULTS.md); whether the endpoint acts on effort is unknown.
+2. On Nemotron 3 Ultra, yes on 24 of 25 held-out effort changes; the other had no cache yet (RESULTS.md). Whether the endpoint acts on effort is unknown.
 3. Yes for the NVIDIA models (Ultra 4,384-token blocks, Lightning 2,112, Inkling 128); never on the Google routes.
 4. Pi reports `input` (uncached) and `cacheRead` separately; Harbor's `n_input_tokens` is their sum.
 5. Not observed: no compaction completed (KNOWN_GAPS.md).

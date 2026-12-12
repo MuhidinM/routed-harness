@@ -14,8 +14,8 @@
 
 | Config | LLM calls | Calls that errored | Model mix (calls) | Latency p90 | Calls over the 60 s target | Tasks stopped by the 100-turn cap | Harbor retries | Harbor's token totals match `pi.txt` |
 |---|---|---|---|---|---|---|---|---|
-| A | 410 | 87 | nemotron-3-ultra-550b-a55b: 410 | 10.7 s | 3 of 323 | 2 (copier, ytmusicapi) | 0 | 5/5 trials |
-| B | 407 | 2 | nemotron-3.5-lightning-30b-a3b: 407 | 8.4 s | 2 of 405 | 3 (pyinfra, copier, ytmusicapi) | 0 | 5/5 trials |
+| A | 410 | 87 | nemotron-3-ultra-550b-a55b: 410 | 11.1 s | 3 of 323 | 2 (copier, ytmusicapi) | 0 | 5/5 trials |
+| B | 407 | 2 | nemotron-3.5-lightning-30b-a3b: 407 | 8.5 s | 2 of 405 | 3 (pyinfra, copier, ytmusicapi) | 0 | 5/5 trials |
 | Best | 275 | 0 | nemotron-3-ultra-550b-a55b: 216, nemotron-3.5-lightning-30b-a3b: 59 | 11.0 s | 2 of 275 | 0 | 0 | 5/5 trials |
 
 Estimates against reported usage (Best, call-level decisions whose call returned usage):

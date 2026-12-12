@@ -73,7 +73,7 @@ Each configuration runs one trial at a time (two at once crashed WSL on our 16 G
 | `traces/` | Decision records and receipts for the Best runs |
 | `observations/` | What Pi and the providers actually did, with raw logs |
 | `interim/` | Sim Hours world and scenarios (interim submission) |
-| `tests/` | `setmodel-midrun.ts`: does a model change apply at the next call; `engine-swap.ts`: both engines through the same policy, and a floor against injected task text; `known-gaps.ts`: the frozen code's known failures, reproduced without model calls |
+| `tests/` | `setmodel-midrun.ts`: does a model change apply at the next call; `engine-swap.ts`: both engines through the same policy, and a floor against injected task text; `known-gaps.ts`: the frozen code's known failures, reproduced without model calls; `route-rpc.mjs`: drives Pi in RPC mode to record what `/route` and its off switches print and do |
 
 ## What we found that nobody asked about
 
@@ -82,8 +82,8 @@ Each configuration runs one trial at a time (two at once crashed WSL on our 16 G
 | **Nemotron 3 Ultra on NVIDIA build caches in 4,384-token blocks.** A prompt under about 4.4K tokens never shows a cache read, so a small test makes the model look as if it does not cache at all (we believed that for a day and priced it that way: FAILURES.md T5). | `observations/2026-12-11-pool-and-levels.md`, section 5; reads of 13,152, 17,536, 21,920 … in `observations/raw/2026-12-11-harbor-litellm-14715-policy0.3.decisions.jsonl` |
 | **Nemotron 3.5 Lightning on NVIDIA build caches in 2,112-token blocks.** Every non-zero cache read in our held-out B runs is a multiple of 2,112. | `runs/B/*/agent/pi.txt`, `usage.cacheRead`; RESULTS.md |
 | **Gemma 4 on Google AI Studio thinks by default, and its thoughts count against `maxOutputTokens`.** With a 200-token cap the response is all `thought` parts and ends with `MAX_TOKENS`, so a caller that asks for short JSON gets none. This silently disabled our `llm` engine. | `observations/raw/2026-12-12-gemma4-thinking-cap.jsonl` (same prompt at 200 and 1,024 tokens); `tests/engine-swap.ts` |
-| **NVIDIA build throttles one model at a time after heavy use**, with 429s and no `Retry-After`: Inkling 2 Mini was blocked for 25+ minutes after about 700 calls while other models on the same key answered. | `observations/raw/2026-12-11-inkling-429.jsonl` |
-| **An effort change on Nemotron 3 Ultra kept the cache** on 25 of 26 held-out changes (the other had no cache yet); Pi's changelog says this holds only for some providers. | RESULTS.md, effort-change table; `observations/pi-1.8.0-docs.md` |
+| **NVIDIA build throttles one model at a time after heavy use**: Inkling 2 Mini answered 548 calls in a 45-minute tuning run, then began returning 429 (3 errors at 04:44-04:45 UTC); 30 minutes later all 6 calls of a pinned run failed with 429 over 65 s (05:15:50-05:16:55), while Nemotron 3 Ultra answered on the same key at 05:09 and Ultra and Lightning at 05:23-05:29. The errors carried no retry time. | `observations/raw/2026-12-11-nvidia-throttle-calls.jsonl` (every call, its time, model and outcome) |
+| **An effort change on Nemotron 3 Ultra kept the cache** on 24 of 25 held-out changes (the other had no cache yet); Pi's changelog says this holds only for some providers. | RESULTS.md, effort-change table; `observations/pi-1.8.0-docs.md` |
 
 ## Credits
 

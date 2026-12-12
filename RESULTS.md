@@ -25,7 +25,6 @@ Best passed no task that A failed, and was worse than A in these ways:
 - **Passed tasks: no better.** One of five each, and the same task (`olofk__fusesoc-776_interface`). Routing bought no extra pass.
 - **hermes-webui cost more on Best than on A** ($0.1919 against $0.1910 at list price) and took longer (535 s against 483 s). On the other four tasks Best cost less.
 - **Cache hit rate: 89.4% against A's 94.2%.** Each switch starts the new model's cache cold or partly cold (the five call-6 step-ups read nothing on prompts of 6,094 to 38,435 tokens).
-- **Slowest 10% of calls: 11.0 s against 10.7 s** (median: 3.5 s against 4.2 s).
 
 Two caveats on the comparison with A:
 
@@ -37,6 +36,7 @@ Two caveats on the comparison with A:
 - **Best against B: the same one pass for 2.9 times the cost** ($0.7074 against $0.2467). Every Best task moved to Ultra at call 6, by the no-progress rule counting the opening file reads (FAILURES.md H-0), so 216 of Best's 275 calls ran on Ultra.
 - **Best never reached the turn cap.** Its agents stopped by themselves after 44 to 87 calls; B hit the cap on three tasks and A on two.
 - **Wall-clock per task:** Best's median 428 s, A's 577 s, B's 437 s. B's ytmusicapi took 1,335 s.
+- **Latency per call:** Best's median 3.5 s against A's 4.2 s and B's 2.9 s; the slowest 10% of calls start at 11.0 s for Best, 11.1 s for A and 8.5 s for B.
 - **No cost ceiling stop, no provider error, no fallback, no floor and no sub-task in Best's runs.** The most any Best task cost was $0.19, under the $0.50 ceiling; no task touched a payments, auth, billing or security path; the agents never called `delegate_subtask`. Those parts of the plugin were not exercised by these tasks (CLAIMS.md).
 - **Harbor's own token totals** in each `result.json` equal the sums from `pi.txt` on all 15 trials, and Best's receipts add up to the same $0.7074.
 
@@ -54,8 +54,8 @@ Two caveats on the comparison with A:
 
 | Config | LLM calls | Calls that errored | Model mix (calls) | Latency p90 | Calls over the 60 s target | Tasks stopped by the 100-turn cap | Harbor retries | Harbor's token totals match `pi.txt` |
 |---|---|---|---|---|---|---|---|---|
-| A | 410 | 87 | nemotron-3-ultra-550b-a55b: 410 | 10.7 s | 3 of 323 | 2 (copier, ytmusicapi) | 0 | 5/5 trials |
-| B | 407 | 2 | nemotron-3.5-lightning-30b-a3b: 407 | 8.4 s | 2 of 405 | 3 (pyinfra, copier, ytmusicapi) | 0 | 5/5 trials |
+| A | 410 | 87 | nemotron-3-ultra-550b-a55b: 410 | 11.1 s | 3 of 323 | 2 (copier, ytmusicapi) | 0 | 5/5 trials |
+| B | 407 | 2 | nemotron-3.5-lightning-30b-a3b: 407 | 8.5 s | 2 of 405 | 3 (pyinfra, copier, ytmusicapi) | 0 | 5/5 trials |
 | Best | 275 | 0 | nemotron-3-ultra-550b-a55b: 216, nemotron-3.5-lightning-30b-a3b: 59 | 11.0 s | 2 of 275 | 0 | 0 | 5/5 trials |
 
 Errors: A hit 87 rate-limit errors (429) on Ultra: copier 4, hermes-webui 19, pyinfra 13, ytmusicapi 51. Pi retried each, and each used up a turn; on ytmusicapi the last one was still failing when the 100-turn cap stopped the run. B hit one 502 (hermes-webui) and one "Internal server error" (ytmusicapi), both recovered. Best had no provider errors, so its error rules, fallbacks and "continue" note never ran on held-out tasks. No call failed on 401 or 403.
@@ -167,7 +167,7 @@ All figures come from the files in `runs/` by `python scripts/results.py runs --
 | Wall-clock per task | `result.json`, `agent_execution.started_at` to `finished_at` | The agent's run only: no container build, Pi install or test run. Median over the five tasks; the per-task table gives each. |
 | Switches | Best's decision records (`agent/router/*.decisions.jsonl`) | Call-level records with `switched: true`, fallbacks and floor raises included. A switch for a sub-task or a compaction summary would be counted apart; none happened. A and B are pinned: 0. |
 | Calls that errored | `pi.txt`, `stopReason: "error"` | Counted in "LLM calls"; their tokens are zero. |
-| Latency p90, calls over the 60 s target | `pi.txt`, `durationMs` | Over answered calls; the target is `latencyTargetSecPerCall` in the policy. |
+| Latency p90, calls over the 60 s target | `pi.txt`, `durationMs` | Over answered calls; p90 by nearest rank (the ⌈0.9 n⌉-th fastest call). The target is `latencyTargetSecPerCall` in the policy. |
 | Tasks stopped by the 100-turn cap | `pi.txt`, `turn_end` events | Harbor's `max_turns` counts these; a call that errors also ends a turn. |
 | Harbor retries | `runs/<config>/result.json`, `stats.n_retries` | Trials Harbor reran after a setup error. |
 | Harbor's token totals match | `result.json`, `agent_result.n_input_tokens`, `n_cache_tokens`, `n_output_tokens` | Equal to Σ (`input` + `cacheRead`), Σ `cacheRead` and Σ `output` from `pi.txt` (Best's sub-task children excepted; there were none). |

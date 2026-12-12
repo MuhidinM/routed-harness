@@ -28,6 +28,7 @@ import argparse
 import json
 import re
 import shutil
+import math
 import statistics
 from datetime import datetime
 from pathlib import Path
@@ -151,7 +152,7 @@ def analyse(job: Path, ids: list[str], P: dict) -> dict:
         "per_passed": (total / passed) if passed else None,
         "cache_hit": read / prompt if prompt else 0.0,
         "median_latency_s": statistics.median(lat) / 1000 if lat else None,
-        "p90_latency_s": sorted(lat)[int(0.9 * (len(lat) - 1))] / 1000 if lat else None,
+        "p90_latency_s": sorted(lat)[math.ceil(0.9 * len(lat)) - 1] / 1000 if lat else None,  # nearest rank
         "over_target": sum(1 for x in lat if x > POLICY_JSON["latencyTargetSecPerCall"] * 1000), "n_lat": len(lat),
         "median_wall_s": statistics.median(walls) if walls else None, "total_wall_s": sum(walls),
         "calls": len(allcalls), "switches": sum(t["switches"] for t in present), "switches_other": sum(t["switches_other"] for t in present), "mix": mix,
