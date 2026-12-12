@@ -9,7 +9,7 @@
 // happened in the run. With the policy that ran, every decision should come out the same; with an
 // edited policy the output lists the decisions that would change. After the first changed decision
 // the real run would have gone differently, so later differences are indicative only.
-// Sub-task records are replayed on their own (fresh state, cold cache), as index.ts does.
+// Sub-task records are replayed on their own (fresh state with the parent's floor, cold cache), as index.ts does.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,7 +41,7 @@ for (const r of recs) {
 	if (!r.rule) continue;
 	const now = Date.parse(r.ts);
 	if (r.level === "subtask") {
-		const res = decide(policy, newState(), { lastCall: {}, resetAt: now }, r.signals, r.advice, "user", undefined, now);
+		const res = decide(policy, Object.assign(newState(), { floor: st.floor }), { lastCall: {}, resetAt: now }, r.signals, r.advice, "user", undefined, now);
 		const recorded = r.rule.replace(/^subtask:/, "");
 		n++;
 		if (r.rule === "subtask:caller-marked-hard" || res.rule === recorded) same++;
@@ -82,7 +82,7 @@ for (const r of recs) {
 		if (u.stopReason !== "error") {
 			cache.lastCall[k] = { at: doneAt, promptTokens: u.input + u.cacheRead + u.cacheWrite };
 			st.spentUsd += usageCost(policy, k, u);
-		} else if (/(429|503|502|504|413)|quota|overloaded|high demand/i.test(u.error ?? "")) {
+		} else if (/\b(429|503|502|504|413)\b|quota|overloaded|high demand/i.test(u.error ?? "")) {
 			st.unhealthyUntil[k] = doneAt + (/quota|per day/i.test(u.error ?? "") ? 6 * 3600_000 : 5 * 60_000);
 		}
 	}

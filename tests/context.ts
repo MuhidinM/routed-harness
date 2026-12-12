@@ -1,0 +1,198 @@
+// Direct tests of context integrity, run against the plugin (plugin/src/index.ts) with a stand-in for
+// Pi's extension API, plus Pi's own message transform. No model calls. Written on 2026-12-12 against the
+// frozen 0.5.0 code, where it found KNOWN_GAPS 38 (output: observations/raw/2026-12-12-context-tests-0.5.0.jsonl);
+// rows 7 and 8 now check the 0.5.1 fixes (output: observations/raw/2026-12-12-context-tests-0.5.1.jsonl).
+// Each row prints what was checked, what happened, and pass true/false.
+//
+//   sh scripts/test-in-container.sh tests/context.ts
+//   (index.ts imports typebox, which ships inside the Pi container; the script links Pi's packages.)
+//
+// What it checks:
+//   1. The plugin never rewrites a request: no before_provider_request or context handler, route()
+//      leaves the messages alone and only returns a model and an effort.
+//   2. The only text it adds: the delegate_subtask tool, and after a provider error one hidden
+//      "continue" note appended after every existing entry (the prefix stays byte-identical).
+//   3. A compaction is a cache reset: the next estimate prices the prompt cold on every model.
+//   4. A compaction summary (`direct` request) goes to the cheap model and does not move the session.
+//   5. What a switch loses: Pi drops another model's thinking blocks (its own transformMessages).
+//   6. A sub-task gets only its spec: goal, what the parent knows, files, done-when; capped in size.
+//      Its child process does not route or rewrite (0.5.1 adds only a floor guard on tool calls).
+//   7. 0.5.1: after a compaction the call number keeps counting (in 0.5.0 it restarted lower: KNOWN_GAPS 17).
+//   8. 0.5.1: an error that gives only a status code gets the cooldown and the note (0.5.0 missed it: KNOWN_GAPS 38).
+
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import routedHarness from "../plugin/src/index.ts";
+import { buildSpec } from "../plugin/src/subtask.ts";
+
+const PI_AI = "/usr/local/lib/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-ai/dist/api/transform-messages.js";
+const ULTRA = { provider: "nvidia", id: "nvidia/nemotron-3-ultra-550b-a55b" };
+const LIGHTNING = { provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b" };
+
+const rows: Record<string, unknown>[] = [];
+const check = (test: string, pass: boolean, seen: Record<string, unknown>) => rows.push({ test, pass, ...seen });
+
+/** One plugin instance with a stand-in for Pi. Each scenario gets its own trace directory. */
+function harness(task: string) {
+	const dir = mkdtempSync(join(tmpdir(), "ctx-"));
+	process.env.ROUTER_TRACE_DIR = dir;
+	process.env.ROUTER_TASK_ID = task;
+	process.env.ROUTER_ENGINE = "rules";
+	const handlers: Record<string, Function[]> = {};
+	const tools: string[] = [];
+	let vm: any = null;
+	const pi: any = {
+		on: (ev: string, fn: Function) => (handlers[ev] ??= []).push(fn),
+		registerVirtualModel: (d: any) => (vm = d),
+		registerTool: (t: any) => tools.push(t.name),
+		registerCommand: () => {},
+		setModel: async () => true,
+		appendUsage: () => {},
+	};
+	routedHarness(pi);
+	const ctx: any = {
+		cwd: dir, hasUI: false, ui: { notify: () => {} }, abort: () => {},
+		sessionManager: { getSessionId: () => task },
+		modelRegistry: { find: (provider: string, id: string) => ({ provider, id }) },
+	};
+	const emit = async (ev: string, e: any) => {
+		let out: any;
+		for (const f of handlers[ev] ?? []) out = (await f(e, ctx)) ?? out;
+		return out;
+	};
+	const route = (messages: any[], reason = "user") => vm.route({ messages, reason, signal: new AbortController().signal }, ctx);
+	const records = () => readFileSync(join(dir, `${task}.decisions.jsonl`), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((r) => "rule" in r);
+	return { handlers, tools, vm, emit, route, records };
+}
+
+const user = (text: string) => ({ role: "user", content: text });
+const asst = (m: { provider: string; id: string }, input: number, cacheRead: number, blocks: any[] = [{ type: "text", text: "ok" }]) =>
+	({ role: "assistant", provider: m.provider, model: m.id, api: "openai-completions", content: blocks, usage: { input, cacheRead, cacheWrite: 0, output: 300 }, stopReason: "toolUse" });
+const bash = (id: string, command: string) => ({ type: "toolCall", id, name: "bash", arguments: { command } });
+const result = (id: string, text: string, isError = false) => ({ role: "toolResult", toolCallId: id, toolName: "bash", content: [{ type: "text", text }], isError });
+
+// 1 and 2. What the plugin registers, and what route() does to the request.
+{
+	const H = harness("no-rewrite");
+	await H.emit("session_start", {});
+	const events = Object.keys(H.handlers).sort();
+	check("no request-rewriting hook", !events.includes("before_provider_request") && !events.includes("context"), { events });
+	check("the only tool the plugin adds is delegate_subtask", H.tools.length === 1 && H.tools[0] === "delegate_subtask", { tools: H.tools });
+	const msgs = [user("Fix the failing test in app.py."), asst(LIGHTNING, 9000, 0, [bash("c1", "pytest -q")]), result("c1", "1 failed, 3 passed")];
+	const before = JSON.stringify(msgs);
+	const r = await H.route(msgs);
+	check("route() leaves the messages unchanged and returns only a model and an effort", JSON.stringify(msgs) === before && Object.keys(r).sort().join() === "model,thinkingLevel", { returned: Object.keys(r).sort() });
+
+	// A provider error that ends Pi's run: the plugin appends one hidden note after every existing entry.
+	const entries = [{ type: "message", id: "e1" }, { type: "message", id: "e2" }];
+	await H.emit("message_end", { message: { ...asst(LIGHTNING, 0, 0), stopReason: "error", errorMessage: "Resource exhausted: quota exceeded" } });
+	const out = await H.emit("agent_before_settle", { entries });
+	const last = out?.entries?.at(-1);
+	check("continue note is appended, existing entries untouched", out?.entries?.length === 3 && out.entries[0] === entries[0] && out.entries[1] === entries[1] && last?.customType === "router-error-continue" && last?.display === false && out.continue === true,
+		{ error: "quota exceeded", entriesBefore: 2, entriesAfter: out?.entries?.length, appended: last?.customType });
+
+	// KNOWN_GAPS 38, found by this test in 0.5.0: the status-code part of the pattern at index.ts:225 held
+	// two backspace characters where `\b` was meant, so NVIDIA's plain 429 text was missed. Fixed in 0.5.1.
+	await H.route(msgs);
+	await H.emit("message_end", { message: { ...asst(LIGHTNING, 0, 0), stopReason: "error", errorMessage: '429 {"status":429,"title":"Too Many Requests"}' } });
+	const caught = await H.emit("agent_before_settle", { entries });
+	check("NVIDIA's plain 429 text gets the continue note (0.5.0 missed it: KNOWN_GAPS 38)", caught?.entries?.length === 3 && caught.entries[0] === entries[0],
+		{ error: "429 {\"status\":429,...}", continueNote: caught !== undefined });
+}
+
+// 3, 4 and 7. A compaction: the summary request, the cache reset, and the call number.
+async function compactionScenario(compact: boolean) {
+	const H = harness(compact ? "compaction" : "no-compaction");
+	await H.emit("session_start", {});
+	const u = user("Fix the failing test in app.py.");
+	// Call 0 on Lightning (start-cheap); two failed commands then step up to Ultra at call 1.
+	await H.route([u]);
+	const a0 = asst(LIGHTNING, 20_000, 0, [bash("c1", "pytest -q"), bash("c2", "python -m pytest")]);
+	await H.emit("message_end", { message: a0 });
+	const m1 = [u, a0, result("c1", "boom", true), result("c2", "boom", true)];
+	await H.route(m1);
+	const a1 = asst(ULTRA, 22_000, 0, [bash("c3", "cat app.py")]);
+	await H.emit("message_end", { message: a1 });
+	const m2 = [...m1, a1, result("c3", "x".repeat(4000))];
+	await H.route(m2); // call 2: stays on Ultra, whose cache is warm
+	const a2 = asst(ULTRA, 1_200, 21_920, [bash("c4", "ls")]);
+	await H.emit("message_end", { message: a2 });
+	let after = [...m2, a2, result("c4", "app.py")];
+	if (compact) {
+		await H.route(after, "direct"); // Pi asks for the summary
+		await new Promise((r) => setTimeout(r, 20)); // the summary request takes time (cost.ts:22 compares with <)
+		await H.emit("message_end", { message: { ...asst(LIGHTNING, 24_000, 0), stopReason: "stop" } });
+		await H.emit("session_compact", { reason: "manual" });
+		after = [user("Summary of the work so far: the test fails in app.py; ran pytest twice."), a2, result("c4", "5 passed in 0.31s")];
+	}
+	await H.route(after); // the first agent call after the compaction (or without one)
+	await H.emit("message_end", { message: asst(ULTRA, 2_000, 0) });
+	return H.records();
+}
+{
+	const withC = await compactionScenario(true);
+	const without = await compactionScenario(false);
+	const call2 = withC[2];
+	const direct = withC.find((r) => r.reason === "direct");
+	const next = withC.at(-1);
+	const control = without.at(-1);
+	check("before the compaction Ultra's cache is estimated warm", call2.estimates.stay.cacheWarm === true && call2.estimates.stay.cachedTokens > 0,
+		{ call: call2.call, model: call2.to, cacheWarm: call2.estimates.stay.cacheWarm, cachedTokens: call2.estimates.stay.cachedTokens });
+	check("the compaction summary goes to the cheap model at low effort", direct?.to === "cheap" && direct?.rule === "direct-request-to-cheap" && direct?.effort === "low", { to: direct?.to, rule: direct?.rule, effort: direct?.effort });
+	check("the summary request does not move the session off Ultra", next.from === "strong" && next.to === "strong", { from: next.from, to: next.to });
+	check("after the compaction the same model is priced cold (cache reset)", next.estimates.stay.cacheWarm === false && next.estimates.stay.cachedTokens === 0,
+		{ cacheWarm: next.estimates.stay.cacheWarm, cachedTokens: next.estimates.stay.cachedTokens, usd: next.estimates.stay.usd });
+	check("control: with no compaction the same call is priced warm", control.estimates.stay.cacheWarm === true && control.estimates.stay.cachedTokens > 0,
+		{ cacheWarm: control.estimates.stay.cacheWarm, cachedTokens: control.estimates.stay.cachedTokens });
+	// KNOWN_GAPS 17: in 0.5.0 `call` counted the assistant messages left in Pi's context and restarted lower.
+	check("after the compaction the call number keeps counting (0.5.0 restarted it lower: KNOWN_GAPS 17)", next.call === call2.call + 1,
+		{ callBefore: call2.call, callAfter: next.call, ruleAfter: next.rule });
+	check("tests that pass after the compaction count as passing since the step-up (the step-up point moves with the numbers)", next.signals.testsPassedSinceStepUp === true,
+		{ testsPassedSinceStepUp: next.signals.testsPassedSinceStepUp });
+}
+
+// A retry keeps the number of the call it retries; only a compaction moves the numbering.
+{
+	const H = harness("retry-numbers");
+	await H.emit("session_start", {});
+	const m = [user("Fix it."), asst(LIGHTNING, 5000, 0, [bash("c1", "ls")]), result("c1", "a.py")];
+	await H.route(m);
+	await H.emit("message_end", { message: { ...asst(LIGHTNING, 0, 0), stopReason: "error", errorMessage: "500 Internal Server Error" } });
+	await H.route(m, "retry");
+	await H.emit("message_end", { message: asst(LIGHTNING, 5200, 0) });
+	const recs = H.records();
+	check("a retry keeps the number of the call it retries", recs.length === 2 && recs[0].call === recs[1].call && recs[1].reason === "retry", { calls: recs.map((r: any) => `${r.call}:${r.reason}`) });
+}
+
+// 5. What a switch loses: Pi's own transform drops another model's thinking blocks.
+{
+	const { transformMessages } = await import(PI_AI);
+	const thinking = { type: "thinking", thinking: "The bug is the off-by-one in line 40; check the loop bound." };
+	const msgs = [user("Fix it."), { ...asst(LIGHTNING, 9000, 0, [thinking, { type: "text", text: "Looking at the loop." }]), stopReason: "stop" }];
+	const toUltra = transformMessages(msgs, { ...ULTRA, api: "openai-completions", input: ["text"] });
+	const toSame = transformMessages(msgs, { ...LIGHTNING, api: "openai-completions", input: ["text"] });
+	const kinds = (m: any[]) => m[1].content.map((b: any) => b.type);
+	check("switching drops the previous model's thinking; the same model keeps it", !kinds(toUltra).includes("thinking") && kinds(toSame).includes("thinking"),
+		{ blocksSentToUltra: kinds(toUltra), blocksSentToLightning: kinds(toSame) });
+}
+
+// 6. A sub-task sees only its spec, and its child process does not route or rewrite.
+{
+	const spec = buildSpec("Write a test for parse()", "parse() drops the last line", ["src/parse.py"], "the new test fails before the fix", 6000);
+	const sections = ["## Goal", "## What the parent already knows", "## Files to start from", "## Done when"].filter((s) => spec.includes(s));
+	const capped = buildSpec("x".repeat(10_000), "", [], "", 6000).length;
+	check("a sub-task spec has goal, known facts, files and done-when, and nothing else from the parent", sections.length === 4 && !spec.includes("Fix the failing test"), { sections, chars: spec.length });
+	check("the spec is capped at subtasks.maxSpecChars", capped === 6000, { cappedAt: capped });
+	process.env.ROUTER_CHILD = "1";
+	const child: string[] = [];
+	routedHarness({ on: (e: string) => child.push(e), registerVirtualModel: () => child.push("virtualModel"), registerTool: () => child.push("tool"), registerCommand: () => child.push("command") } as any);
+	delete process.env.ROUTER_CHILD;
+	// 0.5.1: the child registers only a tool_call floor guard (tests/floors.ts); no routing, no request hook.
+	check("a sub-task child does not route or rewrite: Pi's own context handling, pinned model", child.every((e) => e === "tool_call"), { registeredInChild: child });
+}
+
+for (const r of rows) console.log(JSON.stringify(r));
+const failed = rows.filter((r) => !r.pass).length;
+console.log(JSON.stringify({ total: rows.length, failed }));
+process.exit(failed ? 1 : 0);

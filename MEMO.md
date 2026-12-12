@@ -24,11 +24,11 @@ We paid $0 (free tiers); list prices make the three comparable. Ultra-only lost 
 
 ## What an engineer will see
 
-- Pi's model line shows `Routed (policy 0.5.0)`; each reply shows which real model answered.
+- Pi's model line shows `Routed (policy 0.5.1)`; each reply shows which real model answered.
 - `/route` prints the last five decisions in plain words (a real session: `observations/raw/2026-12-12-route-command.jsonl`). For held-out copier call 77 it reads:
   > #77 Switched strong -> cheap (nvidia/nemotron-3.5-lightning-30b-a3b, medium) because step-down:tests-pass; engine said tier 1 @0.70: same file edited 5x; 29 turns without an edit; tests pass again. Staying would cost ~$0.0032 input, switching ~$0.0021, pays back in 0 calls.
 - In `.router/`: one JSON line per decision (what the router saw, the rule, the estimates) and a receipt per task (calls, switches, model mix, cache hit rate, list cost, and the same tokens priced on Ultra).
-- Work on `payments/`, `auth/`, `billing/` or `security/` paths is meant to go to Ultra. No held-out task touched such a path, so this has held only in tests, and it can be missed (files changed only through shell commands, a rare fallback bug; KNOWN_GAPS 9-12).
+- Work on `payments/`, `auth/`, `billing/` or `security/` paths is meant to go to Ultra. No held-out task touched such a path, so this has held only in tests, and it can be missed by files changed only through shell commands (KNOWN_GAPS 10). A rare fallback bug in the version that ran is fixed in 0.5.1, with no held-out decision changed (KNOWN_GAPS 12).
 
 ## How to turn it off
 

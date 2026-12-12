@@ -1,0 +1,4 @@
+{"test":"retry after \"429\" on the cheap model under a new floor moves up","pass":false,"to":"cheap","rule":"error-429-backoff"}
+{"test":"retry after \"500\" on the cheap model under a new floor moves up","pass":false,"to":"cheap","rule":"retry-same-model"}
+{"test":"200,000 random states: no decision below the floor","pass":false,"statesUnderAFloor":119799,"belowFloor":16348,"examples":["cheap-backup-2 error-429-backoff -> cheap-backup-2","cheap-backup retry-same-model -> cheap-backup","cheap-backup-2 error-503-backoff -> cheap-backup-2"]}
+{"total":3,"failed":3}

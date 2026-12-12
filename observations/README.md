@@ -13,8 +13,14 @@ These are the "behaviour you observed yourself" the interim Realism row asks for
 | `raw/2026-12-12-engine-swap-*.jsonl` | Both engines through one policy (`tests/engine-swap.ts`), as shipped and with the request fixed |
 | `raw/2026-12-12-gemma4-thinking-cap.jsonl` | Gemma 4's thoughts filling a 200-token output cap |
 | `raw/2026-12-12-heldout-A-copier-setup-timeout.*` | The held-out A trial that failed while installing Pi, before its rerun |
-| `whatif/policy-0.5.1-candidate.json` | A candidate policy checked by replay; not the policy that ran |
+| `whatif/policy-0.5.1-candidate.json` | A candidate policy file (Lightning's 2,112-token cache blocks) checked by replay; written before 0.5.1 and not part of it: 0.5.1 changed no number in the policy file |
 | `raw/2026-12-11-nvidia-throttle-calls.jsonl` | Every call of four tuning runs on 12-11 (time, model, outcome): Inkling 2 Mini's 429s after 548 calls, other models answering on the same key |
+| `raw/2026-12-12-context-tests-0.5.0.jsonl`, `raw/2026-12-12-context-tests-0.5.1.jsonl` | Output of `tests/context.ts` with a stand-in for Pi: 15 checks on the frozen 0.5.0 code, where they found KNOWN_GAPS 38, and 17 on 0.5.1 (two added: a retry keeps its call number; tests that pass after a compaction count) |
+| `raw/2026-12-12-floors-0.5.1.jsonl`, `raw/2026-12-12-floors-fuzz-0.5.0.jsonl` | `tests/floors.ts` on 0.5.1: each 0.5.0 route, and 200,000 seeded random router states, 119,799 of them under a floor, none decided below it. The same file run on the 0.5.0 code (`FLOORS_SEARCH_ONLY=1`; how: header of `tests/floors.ts`): the same states give 16,348 decisions below the floor, and both retry checks fail |
+| `raw/2026-12-12-subtask-floor-live-0.5.1.jsonl` | `tests/subtask-floor-live.ts`: a real sub-task child on Lightning, started the way the plugin starts one, asked to read `payments/fees.py`; the floor guard blocked the read |
+| `raw/2026-12-12-policy-validation-0.5.1.jsonl` | `tests/policy-validation.ts`: the shipped policy file and 14 broken copies |
+| `raw/2026-12-12-engine-swap-0.5.1.jsonl` | `tests/engine-swap.ts` (fixed engine request) on 0.5.1: both engines through the same policy; case 5 still floors |
+| `raw/2026-12-12-compaction-live.jsonl`, `raw/2026-12-12-compaction-live-router/` | A container session in Pi's RPC mode (`tests/compaction-rpc.mjs`) through one manual compaction: what Pi reported, and the router's records and receipt |
 | `raw/2026-12-12-route-command.jsonl`, `raw/2026-12-12-route-command-router/` | A container session in Pi's RPC mode (`tests/route-rpc.mjs`): what `/route`, `/route off`, `/route on` print, which model answered each call, and the router's records and receipt |
 | `raw/2026-12-12-route-off-env.jsonl` | The same with `ROUTER_OFF=1` from the start |
 | `../runs-aborted/` | Held-out attempts stopped before a result (KNOWN_GAPS 30) |
@@ -25,7 +31,7 @@ These are the "behaviour you observed yourself" the interim Realism row asks for
 2. On Nemotron 3 Ultra, yes on 24 of 25 held-out effort changes; the other had no cache yet (RESULTS.md). Whether the endpoint acts on effort is unknown.
 3. Yes for the NVIDIA models (Ultra 4,384-token blocks, Lightning 2,112, Inkling 128); never on the Google routes.
 4. Pi reports `input` (uncached) and `cacheRead` separately; Harbor's `n_input_tokens` is their sum.
-5. Not observed: no compaction completed (KNOWN_GAPS.md).
+5. One compaction completed, in a short container session after the held-out runs (`raw/2026-12-12-compaction-live.jsonl`): the next call was priced cold and the provider read 0 cached tokens; the summary's own tokens are not recorded, and in 0.5.0 the call number restarted lower (KNOWN_GAPS 17; 0.5.1 keeps counting).
 
 ## Open questions to test (as written on 2026-12-08)
 

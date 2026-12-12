@@ -1,0 +1,16 @@
+{"case":"the shipped policy file","pass":true,"problems":[]}
+{"case":"floor minTier renamed (KNOWN_GAPS 35)","pass":true,"problems":["floors[0].minTeir is not a key the router knows (misspelt?)","floors[0].minTier must be a whole number from 1 up (got undefined)"]}
+{"case":"floors list missing","pass":true,"problems":["floors is missing"]}
+{"case":"floor pattern is not a regular expression","pass":true,"problems":["floors[0].pathPattern is not a valid regular expression"]}
+{"case":"floor asks for a tier no model has","pass":true,"problems":["floors[0].minTier 3: no model in the pool has that tier"]}
+{"case":"fallback names a model that does not exist","pass":true,"problems":["models.strong.fallback \"strong-bakup\" is not a model key"]}
+{"case":"price given as text","pass":true,"problems":["models.cheap.pricePerMTok.input must be a number from 0 up (got \"0.05\")"]}
+{"case":"tier is not a whole number","pass":true,"problems":["models.cheap.tier must be a whole number from 1 up (got 1.5)"]}
+{"case":"pinned model is not top tier (routing off would skip floors)","pass":true,"problems":["pinnedModel \"cheap\" must be a top-tier model (tier 2), so routing off never runs below a floor"]}
+{"case":"step-up threshold missing","pass":true,"problems":["stepUp.sameFileEdits must be a whole number from 1 up (got undefined)"]}
+{"case":"engine confidence above 1","pass":true,"problems":["stepUp.minEngineConfidence must be a number from 0 to 1 (got 6)"]}
+{"case":"misspelt top-level key","pass":true,"problems":["policy.noSwich is not a key the router knows (misspelt?)","noSwitch is missing","noSwitch must be an object"]}
+{"case":"backoff list empty","pass":true,"problems":["errors.429.backoffSec must be a non-empty list of seconds"]}
+{"case":"cost ceiling zero","pass":true,"problems":["costCeilingPerTaskUsd must be a number above 0 (got 0)"]}
+{"case":"sub-task model unknown","pass":true,"problems":["subtasks.defaultModel \"tiny\" is not a model key"]}
+{"total":15,"failed":0}

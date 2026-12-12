@@ -10,6 +10,7 @@ Client scenario: Copperline (fictional payments company), from the TRP2 Week 1 b
 | Harbor | `harbor==0.28.0`, dataset `swe-rebench/swe-rebench-leaderboard` |
 | Agent adapter | Harbor's built-in `pi` adapter, subclassed in [`harbor_agent/routed_pi.py`](harbor_agent/routed_pi.py): `PinnedPi` (A, B) and `RoutedPi` (Best) |
 | Model pool | Nemotron 3 Ultra (strong, A) and Nemotron 3.5 Lightning 30B (cheap, B) on NVIDIA build; Inkling 2 Mini (NVIDIA build), Gemini 3.8 Flash and Gemma 4 26B (Google AI Studio) as backups. All free tiers. Every configuration is capped at 100 turns per task. |
+| Versions | Held-out runs: plugin and policy 0.5.0, frozen at commit 97ea8d5 (tag `freeze-0.5.0`) before the ids were posted. `main` carries 0.5.1, changed on 2026-12-12 after the first grade: floor and policy-file fixes, one error-pattern fix, call numbers across a compaction (POLICY.md "Changes"). Replaying the held-out records through 0.5.1 gives the same 275 decisions and 270 estimates (`scripts/replay.ts`), so every figure in RESULTS.md stands. |
 
 | Document | What it holds |
 |---|---|
@@ -69,12 +70,12 @@ Each configuration runs one trial at a time (two at once crashed WSL on our 16 G
 | `policy/` | The policy file |
 | `harbor_agent/` | Harbor agent classes |
 | `src` | A symbolic link to `plugin/src`, for tools that look for code in `src/`. It is not a copy: the plugin's only code is `plugin/src/`. |
-| `scripts/` | Container entry, Harbor runner (`run_config.py`), results (`results.py`), plain-words explanation of each decision record (`explain_records.py`), policy replay over past records (`replay.ts`) |
+| `scripts/` | Container entry, Harbor runner (`run_config.py`), results (`results.py`), plain-words explanation of each decision record (`explain_records.py`), policy replay over past records (`replay.ts`), tests that load the plugin inside the Pi container (`test-in-container.sh`) |
 | `runs/` | Harbor output for A, B and Best on the held-out ids |
 | `traces/` | Decision records and receipts for the Best runs |
 | `observations/` | What Pi and the providers actually did, with raw logs |
 | `interim/` | Sim Hours world and scenarios (interim submission) |
-| `tests/` | `setmodel-midrun.ts`: does a model change apply at the next call; `engine-swap.ts`: both engines through the same policy, and a floor against injected task text; `known-gaps.ts`: the frozen code's known failures, reproduced without model calls; `route-rpc.mjs`: drives Pi in RPC mode to record what `/route` and its off switches print and do |
+| `tests/` | `floors.ts`: every route that could run below a floor in 0.5.0, and 200,000 random router states (none below a floor in 0.5.1); `policy-validation.ts`: the policy file checked key by key; `context.ts`: no request rewritten, the continue note appended, compaction priced as a cache reset, Pi dropping another model's thinking, what a sub-task sees; `compaction-rpc.mjs`: one live compaction in Pi's RPC mode; `subtask-floor-live.ts`: a real Lightning sub-task child blocked from a `payments/` file; `engine-swap.ts`: both engines through the same policy, and a floor against injected task text; `known-gaps.ts`: the frozen code's known failures, reproduced without model calls; `route-rpc.mjs`: what `/route` and its off switches print and do; `setmodel-midrun.ts`: does a model change apply at the next call. Outputs are in `observations/raw/`. Tests that load `index.ts` run in the Pi container: `sh scripts/test-in-container.sh tests/<file>` |
 
 ## What we found that nobody asked about
 

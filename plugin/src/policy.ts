@@ -3,14 +3,14 @@
 // task text can take a call below a floor.
 
 import { readFileSync } from "node:fs";
-import { estimateNextCall, paysBackInCalls, type CacheState } from "./cost.ts";
+import { estimateNextCall, paysBackInCalls, type CacheState } from "./cost.ts"; import { validatePolicy } from "./validate.ts";
 import type { Advice, CostEstimate, ModelKey, Policy, Signals } from "./types.ts";
 
 export function loadPolicy(path: string): Policy {
 	const p = JSON.parse(readFileSync(path, "utf8")) as Policy;
-	for (const k of [p.pinnedModel, p.startModel, p.subtasks.defaultModel]) {
-		if (!p.models[k]) throw new Error(`policy ${p.version}: unknown model key "${k}"`);
-	}
+	const problems = validatePolicy(p); // 0.5.1: every key the router reads, not only the model keys (validate.ts)
+	if (problems.length) throw new Error(`policy ${p?.version} in ${path} is not valid: ${problems.join("; ")}`);
+
 	return p;
 }
 
@@ -21,7 +21,7 @@ export interface RouterState {
 	stepUpAt: number | null; // call index when we last stepped up
 	spentUsd: number; // reference cost so far this task
 	unhealthyUntil: Record<ModelKey, number>;
-	consecutiveFailures: number;
+	consecutiveFailures: number; floor?: { tier: number; name: string | null }; // 0.5.1: the highest floor seen this task
 }
 
 export function newState(): RouterState {
@@ -54,12 +54,12 @@ export function floorTier(p: Policy, s: Signals): { tier: number; name: string |
 function modelForTier(p: Policy, st: RouterState, tier: number, now: number, minTier = 0): ModelKey {
 	const start = Object.keys(p.models).find((k) => p.models[k].tier === tier && !k.includes("-backup")) ?? p.startModel;
 	let k: ModelKey = start;
-	for (let i = 0; i < 4; i++) {
+	for (let i = 0; i <= Object.keys(p.models).length; i++) { // 0.5.1: the whole chain (0.5.0 stopped after 4 hops)
 		// Never fall back below a floor: failing the call is better than breaking the floor.
 		if ((st.unhealthyUntil[k] ?? 0) <= now && p.models[k].tier >= minTier) return k;
 		k = p.models[k].fallback ?? k;
 	}
-	return start;
+	return p.models[start].tier >= minTier ? start : (Object.keys(p.models).find((m) => p.models[m].tier >= minTier && !m.includes("-backup")) ?? Object.keys(p.models).find((m) => p.models[m].tier >= minTier) ?? start); // 0.5.1: all cooling down: stay at the floor and let the call fail
 }
 
 function statusOf(errorMessage: string | undefined): number | null {
@@ -78,14 +78,14 @@ export function decide(
 	now: number,
 ): PolicyResult {
 	const out = (to: ModelKey, rule: string, effort: "low" | "medium" | "high" = advice?.effort ?? "medium", backoffMs = 0): PolicyResult => {
-		const from = st.current;
+		if (p.models[to].tier < floor.tier) { to = modelForTier(p, st, floor.tier, now, floor.tier); rule += `;floor-check:${floor.name}`; backoffMs = 0; } const from = st.current; // 0.5.1: every result passes the floor
 		const stay = from ? estimateNextCall(p, cache, from, s.prefixTokens, now) : null;
 		const sw = from && to !== from ? estimateNextCall(p, cache, to, s.prefixTokens, now) : null;
 		const payback = stay && sw ? paysBackInCalls(p, stay, sw, s.prefixTokens) : null;
 		return { to, effort, rule, stay, switch: sw, paysBackInCalls: payback, backoffMs };
 	};
 
-	const floor = floorTier(p, s);
+	const seen = floorTier(p, s); const floor = seen.tier >= (st.floor?.tier ?? 0) ? (st.floor = seen) : st.floor!; // 0.5.1: a floor, once it applies, holds for the rest of the task
 	const current = st.current ?? p.startModel;
 
 	// 1. Requests outside the agent loop (compaction summaries) go to the cheapest model the floor allows.
@@ -109,7 +109,7 @@ export function decide(
 			if (st.consecutiveFailures <= rule.backoffSec.length) {
 				return out(current, `error-${code}-backoff`, advice?.effort ?? "medium", rule.backoffSec[st.consecutiveFailures - 1] * 1000);
 			}
-			st.unhealthyUntil[current] = now + 5 * 60_000;
+			st.unhealthyUntil[current] = Math.max(st.unhealthyUntil[current] ?? 0, now + 5 * 60_000); // 0.5.1: never shortens a longer (quota) cooldown
 			let fb = p.models[current].fallback ?? p.startModel;
 			if (tierOf(p, fb) < floor.tier) fb = modelForTier(p, st, floor.tier, now, floor.tier);
 			return out(fb, `error-${code}-fallback`);

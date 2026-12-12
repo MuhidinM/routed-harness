@@ -1,0 +1,16 @@
+{
+  "task": "compaction-live",
+  "policy": "0.5.0",
+  "engine": "rules",
+  "calls": 6,
+  "switches": 0,
+  "modelMix": {
+    "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b": 6
+  },
+  "actualSpendUsd": 0,
+  "referenceCostUsd": 0.001094,
+  "cacheHitRate": 0.2183,
+  "estimatedCostPinnedToA_usd": 0.007009,
+  "estimateNote": "ESTIMATE: the same tokens priced at the pinned model's rates; cache reads count as full input when the pinned route does not cache. Not a measured run.",
+  "costCeilingStop": false
+}

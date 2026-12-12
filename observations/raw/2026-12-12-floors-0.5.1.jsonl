@@ -1,0 +1,11 @@
+{"test":"cooldown walk under a floor reaches the healthy strong backup (0.5.0 sent this to Lightning)","pass":true,"to":"strong-backup","rule":"unavailable:cheap-backup->fallback"}
+{"test":"no healthy model at the floor: stays at the floor's tier rather than run below it","pass":true,"to":"strong","rule":"floor:payments-and-auth"}
+{"test":"retry after \"429\" on the cheap model under a new floor moves up","pass":true,"to":"strong","rule":"error-429-backoff;floor-check:payments-and-auth"}
+{"test":"retry after \"500\" on the cheap model under a new floor moves up","pass":true,"to":"strong","rule":"retry-same-model;floor-check:payments-and-auth"}
+{"test":"a floor holds for the rest of the task once it applied","pass":true,"first":"strong floor:payments-and-auth","later":"strong floor:payments-and-auth"}
+{"test":"a 6-hour quota cooldown survives a retry streak","pass":true,"cooldownLeftMin":360}
+{"test":"200,000 random states: no decision below the floor","pass":true,"statesUnderAFloor":119799,"belowFloor":0,"examples":[]}
+{"test":"catalog fallback under a floor refuses the cheap models instead of using them","pass":true,"error":"no model at or above the floor (tier 2) in the fallback chain of strong is in Pi's catalog with credentials"}
+{"test":"a tier-1 sub-task child is blocked from floor paths; a tier-2 child and other paths are not","pass":true,"blocked":{"tier1-payments":true,"tier1-other":false,"tier2-payments":false,"tier2-other":false}}
+{"test":"a sub-task started under the parent's floor gets a model at that floor","pass":true,"to":"strong","rule":"floor:payments-and-auth"}
+{"total":10,"failed":0}

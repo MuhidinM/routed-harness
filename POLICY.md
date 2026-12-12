@@ -1,6 +1,8 @@
-# Routing policy, version 0.5.0
+# Routing policy, version 0.5.1
 
 This is the rule book the router follows. The models, prices, thresholds and limits live in one file, [`policy/routing-policy.json`](policy/routing-policy.json); a few behaviours are fixed in the plugin's code and are listed under "Fixed in code" below. This page says both in plain words. If this page and the code ever disagree, the code is what runs, and that is a bug in this page.
+
+**Which version ran.** The held-out runs used 0.5.0 (tag `freeze-0.5.0`). 0.5.1 (2026-12-12, after the first grade) changes no model, price or threshold; it closes the floor and policy-file gaps listed under "Changes". Where 0.5.0 behaved differently, this page says so.
 
 **Who decides.** A *decision engine* gives advice: "this looks like hard work, use the strong model, 80% sure". The *policy* decides. Advice can move work up to the strong model; it can never move work below a floor. Text in the task cannot change a floor either.
 
@@ -33,7 +35,7 @@ This is the rule book the router follows. The models, prices, thresholds and lim
 |---|---|---|
 | `payments-and-auth` | `payments`, `auth`, `billing` or `security` appears as a path segment (at the start, or right after a `/`) in a path the agent passed to a tool (read, edit, write, ls and others with a `path`-style argument; the 50 paths most recently seen for the first time), or in the latest user message | Tier 2 (strong) |
 
-A floor wins over step-down, the cost ceiling, error fallbacks and compaction summaries. If no model at the floor's tier is available, the call stays on a model at that tier and may fail rather than run below the floor. Files touched only through shell commands do not count. Where a floor can still be missed is in KNOWN_GAPS.md (items 9-12): a fallback for a model missing from Pi's catalog, a sub-task, a path that drops out of the 50, and one code bug: if the current model is a cheap backup (Inkling or Gemma) cooling down after errors at the moment a floor first applies, and Nemotron 3 Ultra is cooling down too, the call goes to Lightning instead of Gemini 3.8 Flash.
+A floor wins over everything else. Every result of `decide()` passes one last floor check (`policy.ts:81`), so step-down, the cost ceiling, error retries and fallbacks, and compaction summaries cannot go below it. A floor, once it applies in a task, holds for the rest of the task, even after its path drops out of the 50 or a compaction removes it (`policy.ts:88`). A model missing from Pi's catalog is replaced only by one at the floor's tier (`index.ts:197-203`). A sub-task inherits the parent's floor, and its pinned child is blocked from opening a floor path on a lower-tier model (`index.ts:325`, `childFloorGuard`). If no model at the floor's tier is available, the call stays on a model at that tier and may fail rather than run below the floor. Files touched only through shell commands do not count (KNOWN_GAPS 10). In 0.5.0, the version that ran on the held-out tasks, four routes could still run below a floor (KNOWN_GAPS 12); none fired, because no held-out task touched a floor path.
 
 ## 4. When to step up to the strong model
 
@@ -73,17 +75,17 @@ At today's prices the second-last condition always holds (the cheap model's full
 
 | Error | What the router does |
 |---|---|
-| 429 (rate limit) | The model is marked unavailable for 5 minutes at its first 429 (6 hours for a daily-quota 429). Pi's own retry stays on it: wait 5 s, then 20 s; a third failure moves to its backup. Even when Pi's retry succeeds, the next new call goes to the backup, because the mark stays for the 5 minutes. |
+| 429 (rate limit) | The model is marked unavailable for 5 minutes at its first 429 (6 hours for a daily-quota 429). Pi's own retry stays on it: wait 5 s, then 20 s; a third failure moves to its backup. Even when Pi's retry succeeds, the next new call goes to the backup, because the mark stays for the 5 minutes. (In 0.5.0 the mark at the first error was set only when the error text said quota, overloaded or high demand, so NVIDIA's plain `429 {"status":429,...}` did not set it: KNOWN_GAPS 38, fixed in 0.5.1.) |
 | 502, 503, 504 (overloaded) | The same, waiting 5 s, then 15 s. |
 | 413 (request too large) | Move to the backup at once; the model is also marked unavailable for 5 minutes. |
 | Other errors, including 500 | Retry the same model, with no cooldown. |
-| Pi ends the run after a 429, 502, 503, 504, 413, quota or overload error | The router adds a short "continue the task" note and asks Pi to continue (at most 3 times); the next call goes to the backup. |
+| Pi ends the run after a 429, 502, 503, 504, 413, quota or overload error | The router adds a short "continue the task" note and asks Pi to continue (at most 3 times); the next call goes to the backup. (In 0.5.0 only errors whose text said quota, overloaded or high demand got the note: KNOWN_GAPS 38, fixed in 0.5.1.) |
 
 No error fallback goes below a floor.
 
 ## 8. Sub-tasks
 
-The agent may hand a self-contained piece of work to a fresh agent through the `delegate_subtask` tool, with a written spec of at most 6,000 characters instead of the conversation. The fresh agent runs on the cheap model unless the parent marks the sub-task hard, the engine is confident it is hard, or a floor applies to the spec or the files listed with it (the parent's own touched paths are not checked). The child stays on that one model; it is not routed call by call. The floor reads the spec's first 4,000 characters and the listed files. The child does not see the parent's cooldowns, so it can start on a model the parent has marked unavailable, and it has no backup. It runs at Pi's default effort whatever its record says. Its spend counts toward the cost ceiling only when it has finished.
+The agent may hand a self-contained piece of work to a fresh agent through the `delegate_subtask` tool, with a written spec of at most 6,000 characters instead of the conversation. The fresh agent runs on the cheap model unless the parent marks the sub-task hard, the engine is confident it is hard, or a floor applies to the spec or the files listed with it (0.5.1: the sub-task also inherits the parent's floor, and a child below that floor cannot open floor paths given as tool arguments; shell commands are not checked. In 0.5.0 the parent's own touched paths were not checked). The child stays on that one model; it is not routed call by call. The floor reads the spec's first 4,000 characters and the listed files. The child does not see the parent's cooldowns, so it can start on a model the parent has marked unavailable, and it has no backup. It runs at Pi's default effort whatever its record says. Its spend counts toward the cost ceiling only when it has finished.
 
 ## 9. Compaction summaries
 
@@ -113,7 +115,9 @@ The engine is asked again only on the first call or when one of its counts chang
 
 These are part of the policy but are not numbers in the JSON file:
 
-- Cooldowns after errors: 5 minutes, 6 hours for a daily quota (a retry streak can cut the 6 hours to 5 minutes: KNOWN_GAPS 33); at most 3 "continue" notes per task.
+- Cooldowns after errors: 5 minutes, 6 hours for a daily quota (in 0.5.0 a retry streak could cut the 6 hours to 5 minutes; 0.5.1 keeps the longer one: KNOWN_GAPS 33); at most 3 "continue" notes per task.
+- The policy file is checked key by key when it loads (`plugin/src/validate.ts`): a missing, misspelt or mistyped key, a floor pattern that is not a regular expression, a floor tier no model has, or a pinned model below the top tier stops the plugin with a message naming the key. `/route reload` keeps the old policy if the new file fails.
+- Call numbers keep counting across a compaction (0.5.1; in 0.5.0 they restarted lower: KNOWN_GAPS 17).
 - 502 and 504 are handled like 503; a 413 moves to the backup at once (the JSON's `errors` entries for 413 and `then` are descriptive).
 - Effort: high on a step-up, medium on a step-down, low for compaction summaries; otherwise the engine's advice.
 - After the cost ceiling, any call still in flight goes to the cheapest tier the floor allows.
@@ -122,6 +126,7 @@ These are part of the policy but are not numbers in the JSON file:
 
 ## Changes
 
+- **0.5.1** (2026-12-12, after the first grade; the held-out runs used 0.5.0, tag `freeze-0.5.0`): every result of `decide()` passes a last floor check; the cooldown walk covers the whole fallback chain; a floor, once it applies, holds for the rest of the task; the catalog fallback keeps the floor; a sub-task inherits the parent's floor, and its child is blocked from floor paths on a lower tier (KNOWN_GAPS 9 and 12). The policy file is checked key by key (KNOWN_GAPS 35). Errors that give only a status code get the cooldown and the "continue" note (KNOWN_GAPS 38). A quota cooldown is no longer shortened by a retry streak (KNOWN_GAPS 33). Call numbers keep counting after a compaction (KNOWN_GAPS 17). No model, price or threshold changed. Replaying the held-out records through 0.5.1 gives the same 275 decisions and 270 estimates (`scripts/replay.ts`).
 - **Text only, 2026-12-12:** after the held-out freeze, this page was corrected twice to say what the 0.5.0 code does (floors and their one bug, rules 4 and 7, sub-tasks, compaction, engines, "Fixed in code"). No rule, number or code changed.
 - **0.5.0** (2026-12-11): cheap model changed to Nemotron 3.5 Lightning (NVIDIA build throttled Inkling 2 Mini with 429s after 548 calls in 45 minutes); Inkling becomes the first cheap backup; Nemotron 3 Ultra is treated as caching, in 4,384-token blocks (seen in a tuning run); a 100-turn cap per task for every configuration.
 - **0.4.0** (2026-12-11, from a tuning run on SWE-rebench task BerriAI__litellm-14715): the cost ceiling stops the task instead of pinning the cheap model (it had kept a looping agent running for 314 more calls); step-down needs every step-up signal to be clear (the router had stepped down and back up every 6 calls, using all 6 switches by call 37); shell commands that write files count as progress.

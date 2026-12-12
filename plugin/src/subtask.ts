@@ -23,12 +23,12 @@ export function buildSpec(goal: string, context: string, files: string[], done: 
 	return spec.slice(0, maxChars);
 }
 
-export function runChild(cwd: string, model: string, spec: string, signal?: AbortSignal, timeoutMs = 15 * 60_000): Promise<ChildResult> {
+export function runChild(cwd: string, model: string, spec: string, signal?: AbortSignal, timeoutMs = 15 * 60_000, env: Record<string, string> = {}): Promise<ChildResult> {
 	return new Promise((resolve) => {
 		const out: ChildResult = { text: "", exitCode: null, calls: [] };
-		const proc = spawn("pi", ["--mode", "json", "-p", "--no-session", "--model", model, spec], {
+		const proc = spawn("pi", ["--mode", "json", "-p", "--no-session", ...(env.ROUTER_EXTENSION ? ["--extension", env.ROUTER_EXTENSION] : []), "--model", model, spec], { // 0.5.1: the child loads the plugin for its floor guard
 			cwd,
-			env: { ...process.env, ROUTER_CHILD: "1" },
+			env: { ...process.env, ROUTER_CHILD: "1", ...env }, // 0.5.1: plus the child's tier and the policy path, for its floor guard
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		let buf = "";

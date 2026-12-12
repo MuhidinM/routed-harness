@@ -13,7 +13,7 @@ import { estimateNextCall, usageCost, type CacheState } from "./cost.ts";
 import { ENGINES } from "./engines.ts";
 import { decide, loadPolicy, newState, type RouterState } from "./policy.ts";
 import { readSignals } from "./signals.ts";
-import { buildSpec, runChild } from "./subtask.ts";
+import { buildSpec, runChild } from "./subtask.ts"; import { floorTier } from "./policy.ts";
 import { TraceWriter } from "./trace.ts";
 import type { Advice, Decision, EngineContext, ModelKey, Policy } from "./types.ts";
 
@@ -37,7 +37,7 @@ async function geminiComplete(prompt: string, signal?: AbortSignal): Promise<str
 }
 
 export default function routedHarness(pi: ExtensionAPI) {
-	if (process.env.ROUTER_CHILD === "1") return; // sub-task children run pinned; the parent traces them
+	if (process.env.ROUTER_CHILD === "1") return childFloorGuard(pi); // sub-task children run pinned; the parent traces them. 0.5.1: they keep floors
 
 	const policyPath = resolve(process.env.ROUTER_POLICY ?? join(HERE, "..", "..", "policy", "routing-policy.json"));
 	let policy: Policy = loadPolicy(policyPath);
@@ -57,7 +57,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 	let sentAt = 0;
 	let adviceCache: { key: string; advice: Advice } | null = null;
 	let needsContinue = false;
-	let errorContinues = 0;
+	let errorContinues = 0; let lastCall = -1; let callOffset = 0; let compacted = false; // 0.5.1: call numbers keep counting across a compaction; retries keep theirs
 
 	const keyOf = (provider: string, id: string): ModelKey | null =>
 		Object.keys(policy.models).find((k) => policy.models[k].provider === provider && policy.models[k].id === id) ?? null;
@@ -129,7 +129,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 			const t = tracer(ctx);
 			// A decision whose call never produced a message (e.g. aborted) is still recorded.
 			if (pending) t.write({ ...pending, usage: undefined, outcome: "no-response" });
-			const signals = readSignals(request.messages as any, policy.stepUp.window, st.stepUpAt);
+			if (compacted && request.reason !== "direct") { callOffset = Math.max(callOffset, lastCall + 1 - (request.messages as any[]).filter((m) => m.role === "assistant").length); compacted = false; } const signals = readSignals(request.messages as any, policy.stepUp.window, st.stepUpAt === null ? null : st.stepUpAt - callOffset); signals.callIndex += callOffset; if (request.reason !== "direct") lastCall = signals.callIndex;
 
 			let to: ModelKey;
 			let effort: string;
@@ -194,13 +194,13 @@ export default function routedHarness(pi: ExtensionAPI) {
 			sentAt = Date.now();
 
 			// A model without credentials (e.g. no NVIDIA_API_KEY) is skipped along its fallback chain.
-			let key = to;
+			let key = to; const floorMin = off ? 0 : (st.floor?.tier ?? 0); // 0.5.1: the catalog fallback keeps the floor too
 			let model = ctx.modelRegistry.find(policy.models[key].provider, policy.models[key].id);
-			for (let i = 0; !model && i < 4; i++) {
+			for (let i = 0; (!model || policy.models[key].tier < floorMin) && i <= Object.keys(policy.models).length; i++) {
 				key = policy.models[key].fallback ?? key;
 				model = ctx.modelRegistry.find(policy.models[key].provider, policy.models[key].id);
 			}
-			if (!model) throw new Error(`no model in the fallback chain of ${to} is in Pi's catalog with credentials`);
+			if (!model || policy.models[key].tier < floorMin) throw new Error(`no model at or above the floor (tier ${floorMin}) in the fallback chain of ${to} is in Pi's catalog with credentials`);
 			if (key !== to) {
 				pending.rule += `; ${to}-unavailable->${key}`;
 				pending.to = key;
@@ -222,7 +222,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 			needsContinue = false; // the error was recovered (e.g. by Pi's own retry)
 			cache.lastCall[k] = { at: Date.now(), promptTokens: usage.input + usage.cacheRead + usage.cacheWrite };
 			st.spentUsd += usageCost(policy, k, usage);
-		} else if (/(429|503|502|504|413)|quota|overloaded|high demand/i.test(msg.errorMessage ?? "")) {
+		} else if (/\b(429|503|502|504|413)\b|quota|overloaded|high demand/i.test(msg.errorMessage ?? "")) { // 0.5.1: \b, not backspace characters (KNOWN_GAPS 38)
 			// Pi does not retry every provider error (a quota 429 ends the run). Mark the model as
 			// cooling down; agent_before_settle then asks Pi to continue, and route() picks the fallback.
 			const quota = /quota|per day/i.test(msg.errorMessage ?? "");
@@ -256,7 +256,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 	});
 
 	pi.on("session_compact", async (event, ctx) => {
-		cache.resetAt = Date.now(); // a compaction is a cache reset: every model starts cold
+		cache.resetAt = Date.now(); compacted = true; // a compaction is a cache reset: every model starts cold (0.5.1: call numbers continue after it)
 		tracer(ctx).write({ type: "compaction", ts: new Date().toISOString(), task, reason: (event as any).reason });
 	});
 
@@ -285,7 +285,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 				return;
 			}
 			if (a === "reload") {
-				policy = loadPolicy(policyPath);
+				try { policy = loadPolicy(policyPath); } catch (e) { ctx.ui.notify(`Policy not reloaded, the old one stays: ${(e as Error).message}`, "error"); return; }
 				ctx.ui.notify(`Policy ${policy.version} reloaded.`, "info");
 				return;
 			}
@@ -322,7 +322,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 				const sig = readSignals([{ role: "user", content: spec }] as any, policy.stepUp.window, null);
 				sig.touchedPaths = params.files ?? [];
 				const advice = off ? null : await engine.advise(sig, { signal, complete: (p) => geminiComplete(p, signal) });
-				const fresh = newState();
+				const fresh = newState(); fresh.floor = st.floor; // 0.5.1: a sub-task keeps the parent's floor
 				const r = off ? null : decide(policy, fresh, { lastCall: {}, resetAt: Date.now() }, sig, params.hard ? { ...advice!, tier: 2, confidence: 1 } : advice, "user", undefined, Date.now());
 				const key = off ? policy.pinnedModel : r!.to;
 				const m = policy.models[key];
@@ -335,7 +335,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 				const stayEst = estimateNextCall(policy, cold, parentKey, childPrefix, Date.now());
 				const swEst = key !== parentKey ? estimateNextCall(policy, cold, key, childPrefix, Date.now()) : null;
 				const t0 = Date.now();
-				const child = await runChild(ctx.cwd, `${m.provider}/${m.id}`, spec, signal);
+				const child = await runChild(ctx.cwd, `${m.provider}/${m.id}`, spec, signal, undefined, { ROUTER_CHILD_TIER: String(m.tier), ROUTER_POLICY: policyPath, ROUTER_EXTENSION: fileURLToPath(import.meta.url) });
 				const usage = child.calls.reduce((a, c) => ({ input: a.input + c.usage.input, cacheRead: a.cacheRead + c.usage.cacheRead, cacheWrite: a.cacheWrite + c.usage.cacheWrite, output: a.output + c.usage.output }), { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
 				for (const c of child.calls) pi.appendUsage({ kind: "subagent", provider: c.provider, model: c.model, usage: c.usage as any, note: "delegate_subtask" });
 				st.spentUsd += usageCost(policy, key, usage);
@@ -360,4 +360,19 @@ export default function routedHarness(pi: ExtensionAPI) {
 			},
 		});
 	}
+}
+
+
+/** 0.5.1. A sub-task child runs pinned, so it cannot step up. If it opens a path under a floor that its
+ *  model's tier does not meet, the tool call is blocked and the child is told to report back, so the
+ *  parent does that work itself under the floor: failing the step is better than breaking the floor. */
+function childFloorGuard(pi: ExtensionAPI) {
+	const policy = loadPolicy(resolve(process.env.ROUTER_POLICY ?? join(HERE, "..", "..", "policy", "routing-policy.json")));
+	const tier = Number(process.env.ROUTER_CHILD_TIER) || 0; // unknown tier: every floor path is blocked
+	pi.on("tool_call", async (event: any) => {
+		const args = event.input ?? {};
+		const paths = ["path", "file_path", "filePath", "file"].map((k) => args[k]).filter((v): v is string => typeof v === "string");
+		const floor = floorTier(policy, { touchedPaths: paths, userText: "" } as any);
+		if (floor.tier > tier) return { block: true, reason: `Router floor "${floor.name}" needs a tier ${floor.tier} model; this sub-task runs on tier ${tier}. Do not open this path; report back so the parent handles it.` };
+	});
 }

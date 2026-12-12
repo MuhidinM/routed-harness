@@ -1,6 +1,6 @@
 # Results
 
-A, B and Best on the five held-out tasks in [HELDOUT.md](HELDOUT.md), one run per task per configuration, policy 0.5.0 frozen before the list was posted. No other task is reported here. Every figure comes from the run files in `runs/A`, `runs/B` and `runs/Best` through `python scripts/results.py runs --collect --md runs/results-tables.md`; the tables below are that file.
+A, B and Best on the five held-out tasks in [HELDOUT.md](HELDOUT.md), one run per task per configuration, policy 0.5.0 frozen before the list was posted (commit 97ea8d5, tag `freeze-0.5.0`; `main` now carries 0.5.1, which replays to the same decisions: see "Replay"). No other task is reported here. Every figure comes from the run files in `runs/A`, `runs/B` and `runs/Best` through `python scripts/results.py runs --collect --md runs/results-tables.md`; the tables below are that file.
 
 | Config | What it is |
 |---|---|
@@ -150,7 +150,7 @@ Best changed reasoning effort without changing model 26 times: 25 on Nemotron 3 
 
 ## Replay
 
-`scripts/replay.ts` feeds each Best record's inputs back through `decide()` with policy 0.5.0. It reproduces all 275 decisions (same model, same rule) and all 270 cost estimates, on all five tasks. So every decision in `traces/` follows from what the record says the policy saw.
+`scripts/replay.ts` feeds each Best record's inputs back through `decide()` with policy 0.5.0. It reproduces all 275 decisions (same model, same rule) and all 270 cost estimates, on all five tasks. So every decision in `traces/` follows from what the record says the policy saw. After the first grade the plugin moved to 0.5.1 (floor and policy-file fixes); replaying the same records through 0.5.1 also gives all 275 decisions and 270 estimates, so the fixes touch no held-out decision.
 
 ## How each figure is computed
 
@@ -180,3 +180,4 @@ Prices are list prices for the models' paid tiers: Nemotron 3 Ultra $0.30 / $1.2
 - Every configuration: Pi 1.8.0, Harbor 0.28.0, the same Pi settings and model definitions, 100 turns per task.
 - Harness differences before the agent's first model call, and attempts stopped and not reported: KNOWN_GAPS.md items 29 and 30. Harbor reran no trial (`n_retries` 0 in every job).
 - Free tiers: queueing and rate limits on NVIDIA build add latency a paid endpoint would not.
+- Plugin and policy 0.5.0 (tag `freeze-0.5.0`). The 0.5.1 changes made after the first grade (POLICY.md "Changes") were not run on these tasks; replaying the held-out records through 0.5.1 gives the same 275 decisions and 270 estimates (`scripts/replay.ts`).

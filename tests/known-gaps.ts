@@ -1,6 +1,8 @@
 // Known gaps in the frozen 0.5.0 policy code, shown by calling decide() directly (no model calls).
 // Each case prints what the router does and whether that breaks what POLICY.md promises.
-// These are disclosed in KNOWN_GAPS.md (items 12, 17, 33); the code was not changed after the freeze.
+// These are disclosed in KNOWN_GAPS.md (items 12, 17, 33). Output on the frozen code: observations/raw/2026-12-12-known-gaps.jsonl.
+// Under 0.5.1 cases 1 and 3 hold. Case 2 still trips, because decide() trusts the call number it is given;
+// 0.5.1 stops that number restarting after a compaction (index.ts:132; tests/context.ts), so the input no longer arises.
 //
 //   node --experimental-strip-types --no-warnings tests/known-gaps.ts
 

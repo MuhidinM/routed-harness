@@ -1,0 +1,16 @@
+{"test":"no request-rewriting hook","pass":true,"events":["agent_before_settle","agent_settled","message_end","session_compact","session_start"]}
+{"test":"the only tool the plugin adds is delegate_subtask","pass":true,"tools":["delegate_subtask"]}
+{"test":"route() leaves the messages unchanged and returns only a model and an effort","pass":true,"returned":["model","thinkingLevel"]}
+{"test":"continue note is appended, existing entries untouched","pass":true,"error":"quota exceeded","entriesBefore":2,"entriesAfter":3,"appended":"router-error-continue"}
+{"test":"known gap (KNOWN_GAPS 38): a bare \"429 Too Many Requests\" gets no cooldown and no continue note","pass":true,"error":"429 Too Many Requests","continueNote":false,"note":"shown, not fixed: Pi's own retries still reach decide(), whose status parser (policy.ts:66) is correct"}
+{"test":"before the compaction Ultra's cache is estimated warm","pass":true,"call":2,"model":"strong","cacheWarm":true,"cachedTokens":21920}
+{"test":"the compaction summary goes to the cheap model at low effort","pass":true,"to":"cheap","rule":"direct-request-to-cheap","effort":"low"}
+{"test":"the summary request does not move the session off Ultra","pass":true,"from":"strong","to":"strong"}
+{"test":"after the compaction the same model is priced cold (cache reset)","pass":true,"cacheWarm":false,"cachedTokens":0,"usd":0.007026599999999999}
+{"test":"control: with no compaction the same call is priced warm","pass":true,"cacheWarm":true,"cachedTokens":21920}
+{"test":"known gap (KNOWN_GAPS 17): after the compaction the call number restarts lower","pass":true,"callBefore":2,"callAfter":1,"ruleAfter":"no-switch:guard","note":"shown, not fixed: the switch guard compares call numbers from before and after"}
+{"test":"switching drops the previous model's thinking; the same model keeps it","pass":true,"blocksSentToUltra":["text"],"blocksSentToLightning":["thinking","text"]}
+{"test":"a sub-task spec has goal, known facts, files and done-when, and nothing else from the parent","pass":true,"sections":["## Goal","## What the parent already knows","## Files to start from","## Done when"],"chars":377}
+{"test":"the spec is capped at subtasks.maxSpecChars","pass":true,"cappedAt":6000}
+{"test":"a sub-task child loads the plugin as a no-op: Pi's own context handling, pinned model","pass":true,"registeredInChild":[]}
+{"total":15,"failed":0}

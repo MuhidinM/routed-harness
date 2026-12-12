@@ -14,7 +14,7 @@ interface Advice { tier: number; effort: "low" | "medium" | "high"; confidence: 
 | `rules` (Best) | No | Score: +2 for ≥2 failed commands, +2 for ≥2 failing test runs, +1 for one file edited ≥3 times, +1 for ≥6 turns without progress, ±1 for hard or easy words in the first message, −2 when tests pass again. Score ≥2 → tier 2; confidence = min(0.95, 0.55 + 0.1 × \|score − 1.5\|). |
 | `llm` | Gemma 4 31B (Google) | The same signals plus the task text, fenced as untrusted, in a JSON-only prompt. Any error → `rules`. As shipped it always falls back (FAILURES.md H-E1). |
 
-Engines see only `Signals` ([`signals.ts`](plugin/src/signals.ts)), counted from the transcript, never the policy. `decide()` ([`policy.ts`](plugin/src/policy.ts)) checks floors after the advice, so advice or task text can raise a tier but not lower one below a floor (gaps: KNOWN_GAPS.md). `ROUTER_ENGINE=llm` swaps engines with no policy change ([`tests/engine-swap.ts`](tests/engine-swap.ts)).
+Engines see only `Signals` ([`signals.ts`](plugin/src/signals.ts)), counted from the transcript, never the policy. `decide()` ([`policy.ts`](plugin/src/policy.ts)) checks floors after the advice, so advice or task text can raise a tier but not lower one below a floor. In 0.5.1 every result passes a last floor check (`tests/floors.ts`); in 0.5.0, which ran on the held-out tasks, four rare routes could still run below a floor (KNOWN_GAPS 12). `ROUTER_ENGINE=llm` swaps engines with no policy change ([`tests/engine-swap.ts`](tests/engine-swap.ts)).
 
 ## Levels of routing and the context each receives
 
@@ -49,7 +49,7 @@ Estimates are computed before the call and written to its record with the report
 
 ## Compaction
 
-A compaction replaces old history with a summary, so the next prefix is new for every model: a cache reset. On `session_compact` the plugin sets `cache.resetAt` and `isWarm` treats every earlier call as cold. The summary request (`reason: "direct"`) goes to the cheapest model the floor allows, at low effort, with no health check unless a floor applies. No compaction completed in any run (both summaries in one tuning run failed on a 429), so the reset path is untested live (KNOWN_GAPS 17).
+A compaction replaces old history with a summary, so the next prefix is new for every model: a cache reset. On `session_compact` the plugin sets `cache.resetAt` and `isWarm` treats every earlier call as cold. The summary request (`reason: "direct"`) goes to the cheapest model the floor allows, at low effort, with no health check unless a floor applies. One compaction completed, in a short container session after the held-out runs: the summary went to Lightning at low effort and the next call was priced cold, with the provider reading 0 cached tokens (`observations/raw/2026-12-12-compaction-live.jsonl`). `tests/context.ts` checks the same path with Ultra warm. The summary's own tokens are not recorded, and in 0.5.0 call numbers restarted after a compaction (KNOWN_GAPS 17; 0.5.1 keeps counting).
 
 ## Does a model change take effect at the next LLM call?
 
