@@ -127,4 +127,10 @@ These are part of the policy but are not numbers in the JSON file:
 
 ## Changing this policy
 
-Change `policy/routing-policy.json`, raise `version`, and replay the decision records in `traces/` to see which past decisions would change. A change that is not tested against held-out tasks it was not tuned on should not ship.
+Change `policy/routing-policy.json`, raise `version`, and replay the decision records in `traces/` to see which past decisions would change:
+
+```powershell
+node --experimental-strip-types --no-warnings scripts/replay.ts traces/<task>.decisions.jsonl path/to/new-policy.json
+```
+
+With the policy that ran, replay reproduces every recorded decision (RESULTS.md). A change that is not tested against held-out tasks it was not tuned on should not ship.

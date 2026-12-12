@@ -1,0 +1,136 @@
+{
+  "version": "0.5.1-candidate",
+  "updated": "2026-12-12",
+  "pricesChecked": "2026-12-11, OpenRouter /api/v1/models list prices (reference prices; we pay $0 on free tiers)",
+  "models": {
+    "strong": {
+      "provider": "nvidia",
+      "id": "nvidia/nemotron-3-ultra-550b-a55b",
+      "tier": 2,
+      "pricePerMTok": {
+        "input": 0.3,
+        "output": 1.2,
+        "cacheRead": 0.06,
+        "cacheWrite": 0
+      },
+      "priceSource": "OpenRouter list price, 2026-12-11; NVIDIA build is free (per-minute limit, no daily cap)",
+      "cacheLifetimeSec": 300,
+      "fallback": "strong-backup",
+      "cacheBlockTokens": 4384
+    },
+    "strong-backup": {
+      "provider": "google",
+      "id": "gemini-3.8-flash",
+      "tier": 2,
+      "pricePerMTok": {
+        "input": 0.825,
+        "output": 4.125,
+        "cacheRead": 0.0825,
+        "cacheWrite": 0
+      },
+      "priceSource": "OpenRouter list price, 2026-12-11; Google AI Studio free tier",
+      "cacheLifetimeSec": 0,
+      "fallback": "cheap"
+    },
+    "cheap": {
+      "provider": "nvidia",
+      "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "tier": 1,
+      "pricePerMTok": {
+        "input": 0.05,
+        "output": 0.16,
+        "cacheRead": 0.01,
+        "cacheWrite": 0
+      },
+      "priceSource": "OpenRouter list price nvidia/nemotron-3.5-lightning, 2026-12-11; NVIDIA build is free (per-minute limit, per-model throttling seen)",
+      "cacheLifetimeSec": 300,
+      "fallback": "cheap-backup",
+      "cacheBlockTokens": 2112
+    },
+    "cheap-backup": {
+      "provider": "nvidia",
+      "id": "thinkingmachines/inkling-2-mini",
+      "tier": 1,
+      "pricePerMTok": {
+        "input": 0.06,
+        "output": 0.24,
+        "cacheRead": 0.012,
+        "cacheWrite": 0
+      },
+      "priceSource": "OpenRouter list price, 2026-12-11; NVIDIA build is free (per-minute limit, no daily cap)",
+      "cacheLifetimeSec": 300,
+      "fallback": "cheap-backup-2",
+      "cacheBlockTokens": 128
+    },
+    "cheap-backup-2": {
+      "provider": "google",
+      "id": "gemma-4-26b-a4b-it",
+      "tier": 1,
+      "pricePerMTok": {
+        "input": 0.033,
+        "output": 0.121,
+        "cacheRead": 0.009,
+        "cacheWrite": 0
+      },
+      "priceSource": "OpenRouter list price, 2026-12-11; Google AI Studio free tier",
+      "cacheLifetimeSec": 0,
+      "fallback": "strong"
+    }
+  },
+  "pinnedModel": "strong",
+  "startModel": "cheap",
+  "costCeilingPerTaskUsd": 0.5,
+  "latencyTargetSecPerCall": 60,
+  "floors": [
+    {
+      "name": "payments-and-auth",
+      "pathPattern": "(^|/)(payments|auth|billing|security)(/|$)",
+      "minTier": 2
+    }
+  ],
+  "stepUp": {
+    "failedCommandsInWindow": 2,
+    "failingTestRuns": 2,
+    "sameFileEdits": 3,
+    "turnsWithoutProgress": 6,
+    "window": 8,
+    "minEngineConfidence": 0.6
+  },
+  "stepDown": {
+    "afterTestsPass": true,
+    "quietCallsOnStrong": 6,
+    "onlyWhenSwitchPaysWithinCalls": 4
+  },
+  "noSwitch": {
+    "minCallsBetweenSwitches": 3,
+    "maxSwitchesPerTask": 6,
+    "warmPrefixTokensAbove": 60000
+  },
+  "errors": {
+    "413": "switch-provider",
+    "429": {
+      "backoffSec": [
+        5,
+        20
+      ],
+      "then": "fallback"
+    },
+    "503": {
+      "backoffSec": [
+        5,
+        15
+      ],
+      "then": "fallback"
+    }
+  },
+  "subtasks": {
+    "enabled": true,
+    "defaultModel": "cheap",
+    "maxSpecChars": 6000
+  },
+  "engine": "rules",
+  "cacheNote": "Measured on NVIDIA build, 2026-12-11: Nemotron 3.5 Lightning reported cache reads on small prompts (block size not yet measured); Inkling 2 Mini caches in 128-token blocks from the second call; Nemotron 3 Ultra caches in 4,384-token blocks, so prompts under ~4.4K tokens never show a cache read. Lifetimes are not published; 300 s is our assumption, checked against traces. cacheLifetimeSec 0 = the route reported cacheRead 0 on every call we made (Gemini 3.8 Flash and Gemma 4 on Google free tier, small prompts only), so the switch-cost model treats it as always cold.",
+  "maxTurnsPerTask": 100,
+  "maxTurnsNote": "Applied to A, B and Best alike through Harbor's max_turns option; NVIDIA build throttled Inkling 2 Mini after about 700 calls on 2026-12-11.",
+  "candidateNote": "NOT the policy that ran. Candidate after the held-out freeze: Nemotron 3.5 Lightning caches in 2,112-token blocks (every non-zero cacheRead in the held-out B runs is a multiple). Checked with scripts/replay.ts against traces/; see FAILURES.md."
+}
