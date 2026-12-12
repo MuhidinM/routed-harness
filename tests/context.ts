@@ -24,7 +24,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import routedHarness from "../plugin/src/index.ts";
+import routedHarness, { plainRule } from "../plugin/src/index.ts";
 import { buildSpec } from "../plugin/src/subtask.ts";
 
 const PI_AI = "/usr/local/lib/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-ai/dist/api/transform-messages.js";
@@ -204,6 +204,13 @@ async function compactionScenario(compact: boolean) {
 	await H.emit("message_end", { message: asst(LIGHTNING, 900, 0) });
 	const recs = H.records().filter((r: any) => r.reason !== "direct");
 	check("after a threshold compaction and a failed call, the retry keeps its number", recs.length === 3 && recs[2].reason === "retry" && recs[2].call === recs[1].call, { calls: recs.map((r: any) => `${r.call}:${r.reason}`) });
+}
+
+// /route explains each decision in plain words (0.5.2), with the rule id after it in brackets.
+{
+	const heldOut = ["no-switch:guard", "no-switch:step-down:quiet-does-not-pay(0)", "no-switch:step-down:tests-pass-does-not-pay(0)", "start-cheap", "stay", "step-down:quiet", "step-down:tests-pass", "step-up:failed-commands(2)", "step-up:failed-commands(3)", "step-up:no-progress(6)", "step-up:same-file-edits(5)"];
+	const said = heldOut.map((r) => plainRule(r));
+	check("/route turns every rule in the held-out records into plain words", said.every((w, i) => w !== heldOut[i] && !/^[a-z-]+:[a-z]/.test(w)), { examples: said.slice(0, 3) });
 }
 
 // 5. What a switch loses: Pi's own transform drops another model's thinking blocks.

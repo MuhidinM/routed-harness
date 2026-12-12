@@ -18,7 +18,7 @@
 | B | 407 | 2 | nemotron-3.5-lightning-30b-a3b: 407 | 8.5 s | 2 of 405 | 3 (pyinfra, copier, ytmusicapi) | 0 | 5/5 trials |
 | Best | 275 | 0 | nemotron-3-ultra-550b-a55b: 216, nemotron-3.5-lightning-30b-a3b: 59 | 11.0 s | 2 of 275 | 0 | 0 | 5/5 trials |
 
-Estimates against reported usage (Best, call-level decisions whose call returned usage):
+Estimates against reported usage (Best, call-level decisions with a pre-call estimate: every call but each task's first):
 
 | Calls checked | Prompt tokens, estimate / reported (median, p10–p90) | Within ±10% | Cached tokens exact | Cached within 5% of prompt | Estimated prompt cost | Reported prompt cost at list price |
 |---|---|---|---|---|---|---|

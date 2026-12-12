@@ -14,8 +14,9 @@
 {"test":"a retry keeps the number of the call it retries","pass":true,"calls":["1:user","1:retry"]}
 {"test":"after an overflow compaction the retried call keeps its number","pass":true,"calls":["0:user","1:continuation","1:retry"]}
 {"test":"after a threshold compaction and a failed call, the retry keeps its number","pass":true,"calls":["0:user","1:continuation","1:retry"]}
+{"test":"/route turns every rule in the held-out records into plain words","pass":true,"examples":["too soon after the last switch, or the task's switches are used up","a step-down was due and would pay at once, but the guard against leaving a warm prefix over 60,000 tokens kept the model","a step-down was due and would pay at once, but the guard against leaving a warm prefix over 60,000 tokens kept the model"]}
 {"test":"switching drops the previous model's thinking; the same model keeps it","pass":true,"blocksSentToUltra":["text"],"blocksSentToLightning":["thinking","text"]}
 {"test":"a sub-task spec has goal, known facts, files and done-when, and nothing else from the parent","pass":true,"sections":["## Goal","## What the parent already knows","## Files to start from","## Done when"],"chars":377}
 {"test":"the spec is capped at subtasks.maxSpecChars","pass":true,"cappedAt":6000}
 {"test":"a sub-task child does not route or rewrite: Pi's own context handling, pinned model","pass":true,"registeredInChild":["tool_call"]}
-{"total":20,"failed":0}
+{"total":21,"failed":0}

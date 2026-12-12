@@ -276,7 +276,7 @@ def markdown(res: dict, ids: list[str], P: dict) -> str:
     if "Best" in res:
         ec = estimate_check(res["Best"], P)
         if ec.get("n"):
-            L += ["", "Estimates against reported usage (Best, call-level decisions whose call returned usage):", "",
+            L += ["", "Estimates against reported usage (Best, call-level decisions with a pre-call estimate: every call but each task's first):", "",
                   "| Calls checked | Prompt tokens, estimate / reported (median, p10–p90) | Within ±10% | Cached tokens exact | Cached within 5% of prompt | Estimated prompt cost | Reported prompt cost at list price |",
                   "|---|---|---|---|---|---|---|",
                   f"| {ec['n']} | {ec['prompt_ratio_median']:.3f} ({ec['prompt_ratio_p10']:.3f}–{ec['prompt_ratio_p90']:.3f}) | {ec['prompt_within_10pct']:.0%} | {ec['cached_exact']:.0%} | {ec['cached_within_5pct_of_prompt']:.0%} | ${ec['est_usd_total']:.4f} | ${ec['usd_total']:.4f} |"]

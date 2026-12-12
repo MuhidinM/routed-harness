@@ -300,7 +300,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 			? ` Staying would cost ~$${d.estimates.stay.usd.toFixed(4)} input, switching ~$${d.estimates.switch.usd.toFixed(4)}` + (d.estimates.paysBackInCalls !== null ? `, pays back in ${d.estimates.paysBackInCalls} calls.` : ", never pays back.")
 			: "";
 		const verb = d.switched ? `Switched ${d.from} -> ${d.to}` : `Stayed on ${d.to}`;
-		return `#${d.call} ${verb} (${m.id}, ${d.effort}) because ${d.rule}${d.advice ? `; engine said tier ${d.advice.tier} @${d.advice.confidence.toFixed(2)}: ${d.advice.why}` : ""}.${est}`;
+		return `#${d.call} ${verb} (${m.id}, ${d.effort}) because ${plainRule(d.rule, policy.noSwitch.warmPrefixTokensAbove)} [${d.rule}]${d.advice ? `; engine said tier ${d.advice.tier} @${d.advice.confidence.toFixed(2)}: ${d.advice.why}` : ""}.${est}`;
 	}
 
 	if (policy.subtasks.enabled) {
@@ -380,4 +380,41 @@ function floorOfToolCall(policy: Policy, event: any) {
 	const args = event?.input ?? {};
 	const paths = ["path", "file_path", "filePath", "file"].map((k) => args[k]).filter((v): v is string => typeof v === "string");
 	return floorTier(policy, { touchedPaths: paths, userText: "" } as any);
+}
+
+/** 0.5.2. The rule id of a decision in plain words, for /route (the id itself follows in brackets). */
+export function plainRule(rule: string, warmPrefixTokens = 60_000): string {
+	const [main, ...extra] = rule.split(";").map((x) => x.trim());
+	const n = (main.match(/\(([^)]*)\)/) ?? [])[1];
+	const say = (r: string): string => {
+		if (r === "start-cheap") return "first call: start on the cheap model";
+		if (r === "start-strong:engine") return "first call: the engine judged the task hard";
+		if (r.startsWith("floor:")) return `a path or the task text matches the "${r.slice(6)}" floor, which needs the strong model`;
+		if (r.startsWith("floor-check:")) return `raised to the "${r.slice(12)}" floor`;
+		if (r === "step-down:tests-pass") return "the tests pass again after the step-up";
+		if (r === "step-down:quiet") return "several calls on the strong model with no sign of trouble";
+		if (r.startsWith("step-up:failed-commands")) return `${n} failed commands among the recent results`;
+		if (r.startsWith("step-up:failing-tests")) return `${n} failing test runs among the recent results`;
+		if (r.startsWith("step-up:same-file-edits")) return `the same file edited ${n} times`;
+		if (r.startsWith("step-up:no-progress")) return `${n} turns without an edit`;
+		if (r.startsWith("step-up:engine")) return `the engine advised the strong model (confidence ${n})`;
+		if (r.startsWith("no-switch:") && r.includes("does-not-pay(0)")) return `a step-down was due and would pay at once, but the guard against leaving a warm prefix over ${warmPrefixTokens.toLocaleString("en-US")} tokens kept the model`;
+		if (r.startsWith("no-switch:") && r.includes("does-not-pay")) return `a step-down was due but would not pay back soon enough (${n === "never" ? "never" : `${n} calls`})`;
+		if (r === "no-switch:guard") return "too soon after the last switch, or the task's switches are used up";
+		if (r === "stay") return "nothing called for a switch";
+		if (r === "cost-ceiling") return "the task's cost ceiling was reached";
+		if (r.startsWith("unavailable:")) return `${r.slice(12).replace(/->fallback$/, "")} is cooling down after a provider error, so its backup answers`;
+		if (/^error-(429|503|502|504)-backoff$/.test(r)) return "the provider was busy: wait, then retry the same model";
+		if (/^error-\d+-fallback$/.test(r)) return "repeated provider errors: move to the backup";
+		if (r === "error-413-switch-provider") return "the request was too large for this provider: switch provider";
+		if (r === "retry-same-model") return "retry the same model after an error";
+		if (r === "direct-request-to-cheap") return "a compaction summary goes to the cheap model";
+		if (r === "direct-request") return "a compaction summary";
+		if (r === "routing-off") return "routing is off";
+		if (r.startsWith("subtask:")) return `sub-task: ${say(r.slice(8))}`;
+		if (r === "caller-marked-hard") return "the agent marked it hard";
+		if (/-unavailable->/.test(r)) return `${r.split("-unavailable->")[0]} is not in Pi's catalog, so ${r.split("-unavailable->")[1]} answers`;
+		return r;
+	};
+	return [say(main), ...extra.map(say)].join("; ");
 }

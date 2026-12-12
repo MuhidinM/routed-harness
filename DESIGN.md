@@ -7,7 +7,7 @@ One Pi 1.8.0 extension ([`plugin/src/index.ts`](plugin/src/index.ts)) registers 
 - **Sub-tasks** are where the plugin assembles context: the child's written spec (≤ 6,000 chars) and, in the child process only, a floor guard whose block message goes into the child's context, never the main session.
 - **Removed in 0.5.2.** In 0.5.0 (the version that ran) and 0.5.1, the plugin had code that, after a provider error ended Pi's run, appended a hidden "continue the task" note to the main session and asked Pi to continue (at most 3 per task); it never fired in a held-out run, since no Best call errored. 0.5.1 also blocked a main-session file tool call on a floor path by a model below the floor (`parentFloorGuard`), and Pi put the block message into the main session. Both are gone: [`index.ts:246-256`](plugin/src/index.ts), where the note's handler was, is now a comment saying why, and `parentFloorGuard` is deleted.
 
-`tests/context.ts` checks this with a stand-in for Pi (20 checks, `observations/raw/2026-12-12-context-tests-0.5.2.jsonl`): in the main session the plugin handles only `agent_settled`, `message_end`, `session_compact` and `session_start`, Pi's tool list is fixed before the first call, and `route()` leaves the messages unchanged.
+`tests/context.ts` checks this with a stand-in for Pi (21 checks, `observations/raw/2026-12-12-context-tests-0.5.2.jsonl`): in the main session the plugin handles only `agent_settled`, `message_end`, `session_compact` and `session_start`, Pi's tool list is fixed before the first call, and `route()` leaves the messages unchanged.
 
 ## Engines and their shared interface
 
@@ -27,7 +27,7 @@ Engines see only `Signals` ([`signals.ts`](plugin/src/signals.ts)), counted from
 
 | Level | Where | Context the model receives | Cost |
 |---|---|---|---|
-| Per call | `route()`, before every request | Pi's request, unchanged by `route()`: system prompt, tools (Pi's plus `delegate_subtask`), whole history | A switch resends the whole prefix to a model whose cache may be cold |
+| Per call | `route()`, before every request | Pi's request, unchanged by `route()`: system prompt, tools (Pi's plus `delegate_subtask`), and the history as Pi sends it to that model (another model's thinking blocks dropped; after a compaction, the summary plus recent messages) | A switch resends the whole prefix to a model whose cache may be cold |
 | Per sub-task | `delegate_subtask` → a fresh `pi -p --no-session` child, pinned to one model (since 0.5.1 the child loads the plugin only for its floor guard; a block message stays in the child's context) | Pi's system prompt and tools plus a written spec: goal, what the parent knows, files, how to tell it is done (≤ 6,000 chars). Not the history. | Cold on any model, so a model change costs nothing extra. Child calls are added to the parent's usage and traced as one `level: "subtask"` record. |
 
 ## Switch-cost model
@@ -44,7 +44,7 @@ payback = ⌈(switch − stay) ÷ (steady(stay) − steady(switch))⌉, steady(m
 
 Estimates are computed before the call and written to its record with the reported usage when the call ends (`index.ts:176-192`, `:232`); `scripts/replay.ts` recomputes all 270 held-out estimates from the pre-call inputs. Pi's cache warming is off. Measured (observations, section 5): Nemotron 3 Ultra caches in 4,384-token blocks, Inkling 2 Mini in 128; the Google routes never reported a read. Lightning caches in 2,112-token blocks, which we measured only in the held-out runs; the frozen policy rounds Lightning to 1 token, so its cached estimate was exact on only 1 of 54 Lightning calls (RESULTS.md). Lifetimes (300 s) are assumed; no model charges a cache-write premium.
 
-**When a switch pays**, at a 60,000-token prefix: staying on warm Ultra costs 56,992 × $0.06/M + 3,008 × $0.30/M = $0.0043. Stepping down to cold Lightning costs 60,000 × $0.05/M = $0.0030, so it is cheaper at once (payback 0) and saves about $0.0035 a call after. A step-up from warm Lightning ($0.0007) to cold Ultra costs $0.018 and never pays back: it is bought for success, so it waits for run signals. A switch back to Ultra within 300 s is cheap, since Ultra's cache is still warm (held-out copier call 80 read the 39,456 cached tokens estimated, 13 s after Ultra's last call). At these prices every step-down pays at once; the real gate is the guard against leaving a warm prefix over 60,000 tokens (`policy.ts:176`), logged as `does-not-pay(0)`. Sub-task records price the child's first call cold on both models.
+**When a switch pays**, at a 60,000-token prefix: staying on warm Ultra costs 56,992 × $0.06/M + 3,008 × $0.30/M = $0.0043. Stepping down to cold Lightning costs 60,000 × $0.05/M = $0.0030, so it is cheaper at once (payback 0) and saves about $0.0035 a call after. A step-up from warm Lightning ($0.0007) to cold Ultra costs $0.018 and never pays back: it is bought for success, so it waits for run signals. A switch back to Ultra within 300 s is cheap, since Ultra's cache is still warm (held-out copier call 80 read the 39,456 cached tokens estimated, 13 s after Ultra's last call). At these prices every step-down pays at once; the real gate is the guard against leaving a warm prefix over 60,000 tokens (`policy.ts:176`), logged as `does-not-pay(0)`; on ytmusicapi it held 9 step-downs, each estimated cheaper than staying (FAILURES H-2). Sub-task records price the child's first call cold on both models.
 
 ## What each switch loses
 
@@ -64,4 +64,4 @@ Yes. [`tests/setmodel-midrun.ts`](tests/setmodel-midrun.ts) calls `pi.setModel()
 
 ## Effort versus model
 
-An effort change keeps the model, so it can keep the cache, and it did: of 26 effort changes in the held-out Best runs (25 on Ultra, between `high` on a step-up and `medium`), the next call read at least as many cached tokens on 25; the other, a task's second Ultra call, had none to keep (RESULTS.md). Whether NVIDIA's endpoint acts on effort we cannot tell. The router never changes effort instead of model. Errors: POLICY.md rule 7.
+An effort change keeps the model, so it can keep the cache, and it did: of 26 effort changes in the held-out Best runs (25 on Ultra, between `high` on a step-up and `medium`), the next call read at least as many cached tokens on 25; the other, copier call 7, read 0 where 4,384 was expected, a miss not clearly caused by the effort change (RESULTS.md). Whether NVIDIA's endpoint acts on effort we cannot tell. The router never changes effort instead of model. Errors: POLICY.md rule 7.

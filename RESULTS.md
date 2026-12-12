@@ -1,11 +1,11 @@
 # Results
 
-A, B and Best on the five held-out tasks in [HELDOUT.md](HELDOUT.md), one run per task per configuration, policy 0.5.0 frozen before the list was posted (commit 97ea8d5, tag `freeze-0.5.0`; `main` now carries 0.5.2, which replays to the same decisions: see "Replay"). No other task is reported here. Every figure comes from the run files in `runs/A`, `runs/B` and `runs/Best` through `python scripts/results.py runs --collect --md runs/results-tables.md`; the tables below are that file.
+A, B and Best on the five held-out tasks in [HELDOUT.md](HELDOUT.md), one run per task per configuration, policy 0.5.0 frozen before the list was posted (commit 97ea8d5, tag `freeze-0.5.0`; `main` now carries 0.5.2, which replays to the same decisions: see "Replay"). No other task is reported here. Every table comes from the run files in `runs/A`, `runs/B` and `runs/Best` through `python scripts/results.py runs --collect --md runs/results-tables.md`; the tables below are that file.
 
 | Config | What it is |
 |---|---|
 | A | Nemotron 3 Ultra on every call (Pi with no plugin) |
-| B | Nemotron 3.5 Lightning on every call (Pi with no plugin) |
+| B | Nemotron 3.5 Lightning on every call (Pi with no plugin). The cheapest primary model; by list price the pool's cheapest is the backup Gemma 4 26B ($0.033 / $0.121 per million), which we did not pin because on Google's free tier its calls took 61 s and 96 s, with 503 "high demand" between them (`observations/2026-12-11-pool-and-levels.md`) |
 | Best | Our router, policy 0.5.0, `rules` engine |
 
 ## The table
@@ -58,11 +58,11 @@ Two caveats on the comparison with A:
 | B | 407 | 2 | nemotron-3.5-lightning-30b-a3b: 407 | 8.5 s | 2 of 405 | 3 (pyinfra, copier, ytmusicapi) | 0 | 5/5 trials |
 | Best | 275 | 0 | nemotron-3-ultra-550b-a55b: 216, nemotron-3.5-lightning-30b-a3b: 59 | 11.0 s | 2 of 275 | 0 | 0 | 5/5 trials |
 
-Errors: A hit 87 rate-limit errors (429) on Ultra: copier 4, hermes-webui 19, pyinfra 13, ytmusicapi 51. Pi retried each, and each used up a turn; on ytmusicapi the last one was still failing when the 100-turn cap stopped the run. B hit one 502 (hermes-webui) and one "Internal server error" (ytmusicapi), both recovered. Best had no provider errors, so its error rules and fallbacks never ran on held-out tasks, nor did the hidden "continue" note that 0.5.0 (the version that ran) would have appended to the main session after an error that ended Pi's run (0.5.2 removed it) (0.5.2 removed the note). No call failed on 401 or 403.
+Errors: A hit 87 rate-limit errors (429) on Ultra: copier 4, hermes-webui 19, pyinfra 13, ytmusicapi 51. Pi retried each, and each used up a turn; on ytmusicapi the last one was still failing when the 100-turn cap stopped the run. B hit one 502 (hermes-webui) and one "Internal server error" (ytmusicapi), both recovered. Best had no provider errors, so its error rules and fallbacks never ran on held-out tasks, nor did the hidden "continue" note that 0.5.0 (the version that ran) would have appended to the main session after an error that ended Pi's run (0.5.2 removed it). No call failed on 401 or 403.
 
 ## Do the switch estimates hold against reported usage?
 
-Estimates against reported usage (Best, call-level decisions whose call returned usage):
+Estimates against reported usage (Best, call-level decisions with a pre-call estimate: every call but each task's first):
 
 | Calls checked | Prompt tokens, estimate / reported (median, p10–p90) | Within ±10% | Cached tokens exact | Cached within 5% of prompt | Estimated prompt cost | Reported prompt cost at list price |
 |---|---|---|---|---|---|---|
@@ -73,7 +73,7 @@ Estimates against reported usage (Best, call-level decisions whose call returned
 | nemotron-3-ultra-550b-a55b | 216 | 94% | 6,733,824 / 6,760,128 | $0.6170 / $0.6144 |
 | nemotron-3.5-lightning-30b-a3b | 54 | 2% | 1,266,753 / 1,208,064 | $0.0221 / $0.0239 |
 
-For each Best decision the router computes, before the call, the estimated prompt for the model it chose, and writes it to the record with the reported usage when the call ends (`plugin/src/index.ts:176-192`, `:232`; replay recomputes every estimate from the pre-call inputs): cached and uncached tokens and their list price (`plugin/src/cost.ts:26-42`). The table compares that estimate with what the provider reported for the same call, over the 270 calls that returned usage.
+For each Best decision the router computes, before the call, the estimated prompt for the model it chose, and writes it to the record with the reported usage when the call ends (`plugin/src/index.ts:176-192`, `:232`; replay recomputes every estimate from the pre-call inputs): cached and uncached tokens and their list price (`plugin/src/cost.ts:26-42`). The table compares that estimate with what the provider reported for the same call, over the 270 calls with an estimate (all 275 returned usage; each task's first call, `start-cheap`, has no estimate).
 
 - **Prompt size held:** the estimate was within ±10% of the reported prompt on 96% of calls, median ratio 0.999.
 - **Cost held:** the estimated prompt cost over all 270 calls was $0.6391 against $0.6384 reported, 0.1% apart.
@@ -162,7 +162,7 @@ Prices and thresholds are the same in both: `git diff freeze-0.5.0 main -- polic
 
 ## How each figure is computed
 
-All figures come from the files in `runs/` by `python scripts/results.py runs --collect --md runs/results-tables.md`. Nothing is typed in by hand.
+The tables come from `python scripts/results.py runs --collect --md runs/results-tables.md`. The other numbers in the text (receipt totals, 429s per task, switch gaps, prompt growth, exact-cache counts, guard count) are computed from the same files (`runs/*/*/agent/pi.txt`, `traces/*.decisions.jsonl`, `traces/*.receipt.json`) and are not printed by the script.
 
 | Figure | Computed from | How |
 |---|---|---|
