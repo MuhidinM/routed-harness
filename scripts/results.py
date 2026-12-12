@@ -80,7 +80,10 @@ def analyse(job: Path, ids: list[str], P: dict) -> dict:
         if ex.get("started_at") and ex.get("finished_at"):
             wall = (ts(ex["finished_at"]) - ts(ex["started_at"])).total_seconds()
         calls = []
+        turns = 0
         for e in read_jsonl(d / "agent" / "pi.txt"):
+            if e.get("type") == "turn_end":
+                turns += 1  # Harbor's max_turns counts these, errored calls included
             m = e.get("message") or {}
             if e.get("type") == "message_end" and m.get("role") == "assistant":
                 u = m.get("usage") or {}
@@ -115,7 +118,7 @@ def analyse(job: Path, ids: list[str], P: dict) -> dict:
                        "switches_other": sum(1 for r in decisions if r.get("switched") and not (r.get("level") == "call" and r.get("reason") != "direct")),
                        "decisions": len(decisions),
                        "exception": (res.get("exception_info") or {}).get("exception_type"),
-                       "dir": d, "decision_records": decisions, "harbor_match": harbor_match,
+                       "dir": d, "decision_records": decisions, "harbor_match": harbor_match, "turns": turns,
                        "trial_wall": (ts(res["finished_at"]) - ts(res["started_at"])).total_seconds() if res.get("started_at") and res.get("finished_at") else None}
 
     def cost(c):
@@ -262,12 +265,13 @@ def markdown(res: dict, ids: list[str], P: dict) -> str:
             rew = "no result (" + (t["exception"] or "?") + ")" if t["reward"] is None else f"{t['reward']:g}"
             cells.append(f"{rew}, {len(t['calls'])}, ${sum(call_cost(c, P) for c in t['calls']):.4f}, {f(t['wall'],0)} s")
         L.append(f"| `{i}` | " + " | ".join(cells) + " |")
-    L += ["", "| Config | LLM calls | Calls that errored | Model mix (calls) | Latency p90 | Calls over the 60 s target | Harbor retries | Harbor's token totals match `pi.txt` |", "|---|---|---|---|---|---|---|---|"]
+    L += ["", "| Config | LLM calls | Calls that errored | Model mix (calls) | Latency p90 | Calls over the 60 s target | Tasks stopped by the 100-turn cap | Harbor retries | Harbor's token totals match `pi.txt` |", "|---|---|---|---|---|---|---|---|---|"]
     for cfg, r in res.items():
         nerr = sum(1 for i in ids if r["tasks"].get(i) for c in r["tasks"][i]["calls"] if c["error"])
         mix = ", ".join(f"{k.split('/')[-1]}: {v}" for k, v in sorted(r["mix"].items(), key=lambda kv: -kv[1]))
         hm = [r["tasks"][i]["harbor_match"] for i in ids if r["tasks"].get(i)]
-        L.append(f"| {cfg} | {r['calls']} | {nerr} | {mix} | {f(r['p90_latency_s'],1)} s | {r['over_target']} of {r['n_lat']} | {r.get('retries', 0)} | {sum(1 for x in hm if x)}/{len(hm)} trials |")
+        capped = [i.split("__")[1].split("-")[0] for i in ids if r["tasks"].get(i) and r["tasks"][i]["turns"] >= 100]
+        L.append(f"| {cfg} | {r['calls']} | {nerr} | {mix} | {f(r['p90_latency_s'],1)} s | {r['over_target']} of {r['n_lat']} | {len(capped)}{' (' + ', '.join(capped) + ')' if capped else ''} | {r.get('retries', 0)} | {sum(1 for x in hm if x)}/{len(hm)} trials |")
     if "Best" in res:
         ec = estimate_check(res["Best"], P)
         if ec.get("n"):

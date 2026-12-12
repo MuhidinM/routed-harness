@@ -83,7 +83,7 @@ Each configuration runs one trial at a time (two at once crashed WSL on our 16 G
 | **Nemotron 3.5 Lightning on NVIDIA build caches in 2,112-token blocks.** Every non-zero cache read in our held-out B runs is a multiple of 2,112. | `runs/B/*/agent/pi.txt`, `usage.cacheRead`; RESULTS.md |
 | **Gemma 4 on Google AI Studio thinks by default, and its thoughts count against `maxOutputTokens`.** With a 200-token cap the response is all `thought` parts and ends with `MAX_TOKENS`, so a caller that asks for short JSON gets none. This silently disabled our `llm` engine. | `observations/raw/2026-12-12-gemma4-thinking-cap.jsonl` (same prompt at 200 and 1,024 tokens); `tests/engine-swap.ts` |
 | **NVIDIA build throttles one model at a time after heavy use**, with 429s and no `Retry-After`: Inkling 2 Mini was blocked for 25+ minutes after about 700 calls while other models on the same key answered. | `observations/raw/2026-12-11-inkling-429.jsonl` |
-| **An effort change on Nemotron 3 Ultra kept the cache** in every case in our logs; Pi's changelog says this holds only for some providers. | RESULTS.md, effort-change table; `observations/pi-1.8.0-docs.md` |
+| **An effort change on Nemotron 3 Ultra kept the cache** on 25 of 26 held-out changes (the other had no cache yet); Pi's changelog says this holds only for some providers. | RESULTS.md, effort-change table; `observations/pi-1.8.0-docs.md` |
 
 ## Credits
 
