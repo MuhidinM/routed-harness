@@ -54,10 +54,12 @@ python scripts/run_config.py Best --ids HELDOUT.md --jobs runs
 `A` and `B` in place of `Best` run the pinned baselines. The script reads every `owner__repo-NNN` id in the file and calls `harbor run` with our agent class. Then:
 
 ```powershell
-python scripts/results.py runs
+python scripts/results.py runs --collect --md runs/results-tables.md
 ```
 
-collects decision records into `traces/`, joins each task's outcome, and prints the RESULTS.md table from the run files.
+prints the RESULTS.md figures from the run files, writes the same tables to `runs/results-tables.md`, and (with `--collect`) copies Best's decision records and receipts into `traces/` with each task's outcome joined. Harbor's run files stay in `runs/A`, `runs/B` and `runs/Best`.
+
+Each configuration runs one trial at a time (two at once crashed WSL on our 16 GB machine). Pi is installed from the network inside every task container; `run_config.py` allows Harbor's agent setup twice its default time and retries a trial once on a setup error, which happens before the agent's first model call.
 
 ## Layout
 
@@ -71,7 +73,7 @@ collects decision records into `traces/`, joins each task's outcome, and prints 
 | `traces/` | Decision records and receipts for the Best runs |
 | `observations/` | What Pi and the providers actually did, with raw logs |
 | `interim/` | Sim Hours world and scenarios (interim submission) |
-| `tests/` | `setmodel-midrun.ts`: does a model change apply at the next call |
+| `tests/` | `setmodel-midrun.ts`: does a model change apply at the next call; `engine-swap.ts`: both engines through the same policy, and a floor against injected task text |
 
 ## Credits
 

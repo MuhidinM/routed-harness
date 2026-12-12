@@ -1,6 +1,6 @@
 # Design
 
-The plugin is one Pi extension ([`plugin/src/index.ts`](plugin/src/index.ts)) on Pi 1.8.0. It registers a virtual model, `router/auto`. Pi calls the virtual model's `route()` before every LLM request, and `route()` returns the real model and thinking level for that one request. Pi's prompt, tools, history and compaction are untouched.
+One Pi 1.8.0 extension ([`plugin/src/index.ts`](plugin/src/index.ts)) registers a virtual model, `router/auto`. Pi calls its `route()` before every LLM request; `route()` returns the real model and thinking level. No request is rewritten (no `before_provider_request`). The plugin adds to Pi's context only the `delegate_subtask` tool and its one-line guidance, and, after a provider error that ends Pi's run, a hidden "continue the task" note ([`index.ts:246-256`](plugin/src/index.ts)). Both are appended, so the cached prefix survives.
 
 ## Engines and their shared interface
 
@@ -11,64 +11,50 @@ interface Advice { tier: number; effort: "low" | "medium" | "high"; confidence: 
 
 | Engine | LLM? | How it advises |
 |---|---|---|
-| `rules` (best) | No | A hand-set score: +2 for ≥2 failed commands, +2 for ≥2 failing test runs, +1 for the same file edited ≥3 times, +1 for ≥6 turns without progress, ±1 for hard/easy words in the first message, −2 when tests pass again. Score ≥2 → tier 2. |
-| `llm` | Gemma 4 31B (Google) | Same signals plus the task text, fenced as untrusted, in a JSON-only prompt. Any error → `rules`. |
+| `rules` (Best) | No | Score: +2 for ≥2 failed commands, +2 for ≥2 failing test runs, +1 for one file edited ≥3 times, +1 for ≥6 turns without progress, ±1 for hard or easy words in the first message, −2 when tests pass again. Score ≥2 → tier 2; confidence = min(0.95, 0.55 + 0.1 × \|score − 1.5\|). |
+| `llm` | Gemma 4 31B (Google) | The same signals plus the task text, fenced as untrusted, in a JSON-only prompt. Any error → `rules`. As shipped it always falls back (FAILURES.md H-E1). |
 
-Engines see only `Signals` ([`signals.ts`](plugin/src/signals.ts)), counted from the transcript Pi passes to `route()`. They never see the policy. `decide()` ([`policy.ts`](plugin/src/policy.ts)) takes the advice as one input among the signals, cache state and floors. Floors are applied after the advice, in every branch, so an engine (or injected task text) can raise a tier but never lower it below a floor. Swapping engines is `ROUTER_ENGINE=llm`; the policy file does not change.
+Engines see only `Signals` ([`signals.ts`](plugin/src/signals.ts)), counted from the transcript, never the policy. `decide()` ([`policy.ts`](plugin/src/policy.ts)) checks floors after the advice, so advice or task text can raise a tier but not lower one below a floor (gaps: KNOWN_GAPS.md). `ROUTER_ENGINE=llm` swaps engines with no policy change ([`tests/engine-swap.ts`](tests/engine-swap.ts)).
 
 ## Levels of routing and the context each receives
 
 | Level | Where | Context the model receives | Cost |
 |---|---|---|---|
-| Per call | `route()`, before every request | Pi's full request, unchanged: system prompt, tools, whole history | A switch resends the whole prefix to a model whose cache is cold |
-| Per sub-task | `delegate_subtask` tool → a fresh `pi -p --no-session` child | Pi's system prompt and tools plus a written spec (goal, what the parent knows, files, done-when; ≤ 6,000 chars). Not the history. | Cold for any model, so it is the cheap moment to change model. The child's calls are added to the parent's usage and traced as one `level: "subtask"` record. |
-
-The plugin assembles context in one place only: the sub-task spec ([`subtask.ts`](plugin/src/subtask.ts)). It does not use `before_provider_request` and does not rewrite any request.
+| Per call | `route()`, before every request | Pi's request: system prompt, tools, whole history | A switch resends the whole prefix to a model whose cache may be cold |
+| Per sub-task | `delegate_subtask` → a fresh `pi -p --no-session` child, pinned to one model | Pi's system prompt and tools plus a written spec: goal, what the parent knows, files, how to tell it is done (≤ 6,000 chars). Not the history. | Cold on any model, so a model change costs nothing extra. Child calls are added to the parent's usage and traced as one `level: "subtask"` record. |
 
 ## Switch-cost model
 
-Code: [`cost.ts`](plugin/src/cost.ts). Before every decision, for the current model (stay) and the candidate (switch):
+[`cost.ts`](plugin/src/cost.ts), run for the current model (stay) and the candidate (switch) before every decision:
 
 ```
-warm  = same model answered within its cacheLifetimeSec, and no compaction since
-next-call input cost = cached × cacheRead + (prefix − cached) × (input + cacheWrite)
-cached = warm ? min(prompt tokens of that model's last call, prefix) : 0
-prefix = last reported prompt tokens + (new messages' JSON chars ÷ 4)
-pays back in N calls = ⌈(switch − stay) ÷ (steady per-call saving)⌉, steady = prefix × cacheRead + 2,000 × input
+warm    = that model answered within its cacheLifetimeSec and no compaction since
+cached  = warm ? round_down(min(last prompt tokens on that model, prefix), cacheBlockTokens) : 0
+cost    = cached × cacheRead + (prefix − cached) × (input + cacheWrite)       # prompt side only
+prefix  = last call's reported input + cacheRead + cacheWrite + output, plus text chars ÷ 4 of newer messages
+payback = ⌈(switch − stay) ÷ (steady(stay) − steady(switch))⌉, steady(m) = prefix × cacheRead(m) + 2,000 × input(m)
 ```
 
-Both estimates and the payback go into the decision record. After the call, the record gets the provider's reported `input`, `cacheRead`, `cacheWrite` and `output`, so each estimate can be checked against what happened.
+Estimates are logged before the call, the provider's reported usage after it. Pi's cache warming is off, so caches stay warm only through real calls. Measured (observations, section 5): Nemotron 3 Ultra caches in 4,384-token blocks, Inkling 2 Mini in 128; Lightning's block is unmeasured; the Google routes never reported a read. Lifetimes (300 s) are assumed; no model charges a cache-write premium.
 
-What we measured shaped the cache settings in the policy:
-
-- **Nemotron 3 Ultra (NVIDIA build)** caches in blocks of 4,384 tokens: cache reads in a tuning run were 13,152, 17,536, 21,920, … (multiples of 4,384), and prompts under ~4.4K tokens never showed a read. Our first small tests (≈2K-token prompts) read 0, which we first took to mean "no cache".
-- **Inkling 2 Mini (NVIDIA build)** caches in 128-token blocks from the second call (99.6% hit rate over 551 calls in a tuning run).
-- **Nemotron 3.5 Lightning (NVIDIA build)** reported cache reads on a ~2K-token prompt; its block size is not measured.
-- **Gemini 3.8 Flash and Gemma 4 (Google free tier)** reported 0 on the small prompts we sent; the policy treats them as always cold.
-
-`estimateNextCall` rounds the cached part down to a whole block (`cacheBlockTokens`). Cached input is billed at 0.2 of input on all three NVIDIA models at list price, and no provider in the pool charges a cache-write premium.
-
-When a switch pays, with a 60,000-token prefix and both caches warm: staying on Lightning costs 60,000 × $0.01/M = $0.0006 per call; a step-up to Ultra costs 60,000 × $0.30/M = $0.018 for the first (cold) call and 57,024 × $0.06/M + 2,976 × $0.30/M ≈ $0.0043 per call after that. A step-down from warm Ultra to cold Lightning costs 60,000 × $0.05/M = $0.003 once against $0.0043 for staying, and then saves ≈ $0.0037 per call, so it pays back at once. That asymmetry is why step-up waits for run signals (failures, loops) while step-down only needs the signals to clear and a payback within 4 calls.
+**When a switch pays**, at a 60,000-token prefix: staying on warm Ultra costs 56,992 × $0.06/M + 3,008 × $0.30/M = $0.0043. Stepping down to cold Lightning costs 60,000 × $0.05/M = $0.0030, so it is cheaper at once (payback 0) and saves about $0.0035 a call after. A step-up from warm Lightning ($0.0007) to cold Ultra costs $0.018 and never pays back: it is bought for success, so it waits for run signals. A switch back to Ultra within 300 s is cheap, since Ultra's cache is still warm (tuning call 68 read 30,688 cached tokens). At these prices every step-down pays at once; the real gate is the guard against leaving a warm prefix over 60,000 tokens (`policy.ts:176`), logged as `does-not-pay(0)`. Sub-task records price the child's first call cold on both models.
 
 ## What each switch loses
 
-- **Cache.** Covered above. A sub-task child starts cold whatever model it uses.
-- **Thinking blocks.** Pi drops another model's thinking blocks after a switch. Nemotron 3 Ultra produces reasoning; Lightning's thinking level is not used by our pool settings. Text and tool calls survive; the reasoning behind them does not.
-- **Tool and reasoning format.** All four models go through OpenAI-compatible or Google endpoints that Pi converts from one internal format, so tool calls and results carry over. We saw no tool-format failure after a switch in our runs (see FAILURES.md).
-- **Sub-task.** The child loses everything not written in the spec. The parent gets back only the child's final text, plus whatever files it changed.
+- **Cache.** The new model's prefix is cold unless it answered within its lifetime; the old model's cache stays warm for its lifetime.
+- **Thinking blocks.** Pi drops another model's thinking blocks after a switch. Both Nemotrons write reasoning, so the model that takes over sees the earlier answers and tool calls but not the reasoning behind them.
+- **Context window.** A switch to a smaller-window model can make Pi compact first (a likely, unconfirmed cause of one tuning-run compaction).
+- **Format.** Pi converts one internal format for every endpoint; we saw no tool-format failure after a switch.
+- **Sub-task.** The child loses everything not in the spec; the parent gets back the child's final text and its file changes.
 
 ## Compaction
 
-Pi's compaction replaces old history with a summary, so the next request's prefix is new for every model: a cache reset. The plugin listens for `session_compact`, sets `cache.resetAt`, and treats every model as cold from then on (`isWarm` checks `lastCall.at < resetAt`). The summary request itself (`reason: "direct"`) goes to the cheap model at low effort, or to the floor's tier. Compaction starts only near the context window. In one tuning run Pi started it twice at about 518K tokens; both summary requests went to the cheap model as `direct` requests and failed on a 429, so no compaction completed and the reset path is untested live (KNOWN_GAPS.md).
+A compaction replaces old history with a summary, so the next prefix is new for every model: a cache reset. On `session_compact` the plugin sets `cache.resetAt` and `isWarm` treats every earlier call as cold. The summary request (`reason: "direct"`) goes to the cheapest model the floor allows, at low effort, without a health check. The one tuning run that reached compaction (about 518K tokens) saw both summaries fail on a 429, so the reset path is untested live (KNOWN_GAPS.md).
 
 ## Does a model change take effect at the next LLM call?
 
-Yes. `tests/setmodel-midrun.ts` calls `pi.setModel()` in the first `tool_result` handler of a run. The next request went to the new model, as the `provider`/`model` fields on each assistant message show ([`observations/2026-12-10-platform-tests.md`](observations/2026-12-10-platform-tests.md)). The router does not depend on this: `route()` picks the model for the request it is called for, and every decision record carries the model that actually answered.
+Yes. [`tests/setmodel-midrun.ts`](tests/setmodel-midrun.ts) calls `pi.setModel()` in the first `tool_result` handler; the next request went to the new model, per each assistant message's `provider` and `model` ([observations](observations/2026-12-10-platform-tests.md)). `/route off` and `/route on` rely on this; `route()` picks per request anyway.
 
 ## Effort versus model
 
-Changing effort keeps the model and therefore its cache, so in principle it is the cheaper move. We did not test whether an effort change keeps the cache: every run kept effort fixed per model, and our only caching data comes from runs without an effort change. The router sets effort from the engine's advice (`high` on a step-up) but never changes effort instead of model. See KNOWN_GAPS.md.
-
-## Errors
-
-Provider errors are routed too: back off on the same model, then move to the model's fallback and mark it unavailable for 5 minutes (6 hours for a daily-quota 429). When Pi gives up on an error it does not retry, `agent_before_settle` asks Pi to continue once more on the fallback (at most 3 times).
+An effort change keeps the model, so it can keep the cache, and in our logs it did: on Nemotron 3 Ultra, effort moved between `high` (step-up) and `medium` with no drop in cache reads (counts in RESULTS.md). We cannot tell whether NVIDIA's endpoint acts on the effort setting. The router never changes effort instead of model. Errors: POLICY.md rule 7.

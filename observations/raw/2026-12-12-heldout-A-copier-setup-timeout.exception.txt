@@ -1,0 +1,5 @@
+harbor-venv\Lib\site-packages\harbor\trial\trial.py", line 1936, in _setup_agent
+    raise AgentSetupTimeoutError(
+        f"Agent setup timed out after {self._agent_setup_timeout_sec} seconds"
+    ) from exc
+harbor.trial.errors.AgentSetupTimeoutError: Agent setup timed out after 360.0 seconds

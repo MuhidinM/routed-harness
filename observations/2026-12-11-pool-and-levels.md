@@ -15,7 +15,7 @@ Inkling 2 Mini is not in Pi 1.8.0's built-in NVIDIA catalog, so `ctx.modelRegist
 
 ## 2. Caching
 
-Inkling 2 Mini reports `cacheRead` in 128-token blocks (1,792, 1,920, 2,048, …). Nemotron 3 Ultra, Gemini 3.8 Flash and Gemma 4 report 0 on every call. In the compaction runs, Inkling's **first** call of a fresh session read 1,792 cached tokens: the prefix (system prompt and tools) was cached by the previous session minutes earlier, so the provider cache is shared across sessions with the same key and prefix.
+Inkling 2 Mini reports `cacheRead` in 128-token blocks (1,792, 1,920, 2,048, …). Nemotron 3 Ultra, Gemini 3.8 Flash and Gemma 4 report 0 on every call. (Corrected in section 5: Nemotron 3 Ultra caches in 4,384-token blocks; these test prompts were too short to fill one.) In the compaction runs, Inkling's **first** call of a fresh session read 1,792 cached tokens: the prefix (system prompt and tools) was cached by the previous session minutes earlier, so the provider cache is shared across sessions with the same key and prefix.
 
 Estimate versus report, first calls of `raw/2026-12-11-subtask-smoke8.decisions.jsonl`:
 

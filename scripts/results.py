@@ -92,9 +92,16 @@ def analyse(job: Path, ids: list[str], P: dict) -> dict:
                 u = r["usage"]
                 calls.append({"model": u["model"], "input": u["input"], "cacheRead": u["cacheRead"],
                               "cacheWrite": u["cacheWrite"], "output": u["output"], "ms": None, "error": False, "subtask": True})
-        tasks[name] = {"dir": d, "reward": reward, "passed": (reward or 0) >= 1, "wall": wall, "calls": calls,
+        prev = tasks.get(name)
+        if prev is not None:
+            prev_key = (prev["reward"] is not None, prev["finished"] or "")
+            if prev_key >= (reward is not None, res.get("finished_at") or ""):
+                continue
+        tasks[name] = {"finished": res.get("finished_at"), "trial": d.name, "reward": reward, "passed": (reward or 0) >= 1, "wall": wall, "calls": calls,
                        "switches": sum(1 for r in decisions if r.get("switched")), "decisions": len(decisions),
-                       "exception": (res.get("exception_info") or {}).get("exception_type")}
+                       "exception": (res.get("exception_info") or {}).get("exception_type"),
+                       "dir": d, "decision_records": decisions,
+                       "trial_wall": (ts(res["finished_at"]) - ts(res["started_at"])).total_seconds() if res.get("started_at") and res.get("finished_at") else None}
 
     def cost(c):
         p = P.get(c["model"])
@@ -119,7 +126,8 @@ def analyse(job: Path, ids: list[str], P: dict) -> dict:
     for c in allcalls:
         mix[c["model"]] = mix.get(c["model"], 0) + 1
     total = cached + uncached + out_
-    return {
+    jr = json.loads((job / "result.json").read_text(encoding="utf-8")) if (job / "result.json").exists() else {}
+    return {"retries": (jr.get("stats") or {}).get("n_retries", 0),
         "tasks": tasks, "missing": [i for i, t in zip(ids, rows) if not t], "passed": passed, "n": len(ids),
         "cost": {"cached": cached, "uncached": uncached, "output": out_, "total": total},
         "per_passed": (total / passed) if passed else None,
@@ -128,6 +136,140 @@ def analyse(job: Path, ids: list[str], P: dict) -> dict:
         "median_wall_s": statistics.median(walls) if walls else None, "total_wall_s": sum(walls),
         "calls": len(allcalls), "switches": sum(t["switches"] for t in present), "mix": mix,
     }
+
+
+def call_cost(c: dict, P: dict) -> float:
+    p = P[c["model"]]
+    return (c["cacheRead"] * p["cacheRead"] + (c["input"] + c["cacheWrite"]) * p["input"] + c["output"] * p["output"]) / 1e6
+
+
+def prompt_cost(u: dict, P: dict) -> float:
+    """List price of the prompt side of one reported call (what the plugin's estimate prices)."""
+    p = P[u["model"]]
+    return (u["cacheRead"] * p["cacheRead"] + (u["input"] + u["cacheWrite"]) * p["input"]) / 1e6
+
+
+def estimate_check(best: dict, P: dict) -> dict:
+    """Each call-level decision's estimate for the model that ran (stay, or switch when it switched)
+    against the usage the provider reported for that same call."""
+    rows = []
+    for name, t in best["tasks"].items():
+        for r in t["decision_records"]:
+            u = r.get("usage") or {}
+            if r.get("level") != "call" or not u or u.get("stopReason") == "error" or u.get("error"):
+                continue
+            est = (r.get("estimates") or {}).get("switch" if r.get("switched") else "stay")
+            if not est or u.get("model") not in P:
+                continue
+            actual_prompt = u["input"] + u["cacheRead"] + u["cacheWrite"]
+            est_prompt = est["cachedTokens"] + est["uncachedTokens"]
+            if not actual_prompt:
+                continue
+            rows.append({"task": name, "call": r["call"], "switched": bool(r.get("switched")),
+                         "ratio": est_prompt / actual_prompt, "est_cached": est["cachedTokens"], "cached": u["cacheRead"],
+                         "prompt": actual_prompt, "est_usd": est["usd"], "usd": prompt_cost(u, P)})
+    if not rows:
+        return {"n": 0}
+    ratios = sorted(x["ratio"] for x in rows)
+    q = lambda f: ratios[min(len(ratios) - 1, int(f * len(ratios)))]
+    sw = [x for x in rows if x["switched"]]
+    return {
+        "n": len(rows),
+        "prompt_ratio_median": statistics.median(ratios), "prompt_ratio_p10": q(0.1), "prompt_ratio_p90": q(0.9),
+        "prompt_within_10pct": sum(1 for x in ratios if abs(x - 1) <= 0.10) / len(rows),
+        "cached_exact": sum(1 for x in rows if x["est_cached"] == x["cached"]) / len(rows),
+        "cached_within_5pct_of_prompt": sum(1 for x in rows if abs(x["est_cached"] - x["cached"]) <= 0.05 * x["prompt"]) / len(rows),
+        "est_usd_total": sum(x["est_usd"] for x in rows), "usd_total": sum(x["usd"] for x in rows),
+        "switch_rows": sw,
+    }
+
+
+def effort_changes(best: dict) -> list[dict]:
+    """Consecutive answered calls on the same model where the reasoning effort changed:
+    did the provider still read the cache on the second call?"""
+    out = []
+    for name, t in best["tasks"].items():
+        prev = None
+        for r in t["decision_records"]:
+            u = r.get("usage") or {}
+            if r.get("level") != "call" or not u or u.get("stopReason") == "error":
+                continue
+            if prev and prev["usage"]["model"] == u["model"] and prev.get("effort") != r.get("effort"):
+                out.append({"task": name, "call": r["call"], "model": u["model"], "from": prev.get("effort"), "to": r.get("effort"),
+                            "read_before": prev["usage"]["cacheRead"], "read_after": u["cacheRead"],
+                            "prompt_after": u["input"] + u["cacheRead"] + u["cacheWrite"]})
+            prev = r
+    return out
+
+
+def switch_rows(best: dict, P: dict) -> list[dict]:
+    out = []
+    for name, t in best["tasks"].items():
+        for r in t["decision_records"]:
+            if not r.get("switched"):
+                continue
+            e = r.get("estimates") or {}
+            u = r.get("usage") or {}
+            out.append({"task": name, "call": r.get("call"), "level": r.get("level"), "from": r.get("from"), "to": r.get("to"),
+                        "rule": r.get("rule"), "stay": (e.get("stay") or {}), "switch": (e.get("switch") or {}),
+                        "payback": e.get("paysBackInCalls"),
+                        "actual": (prompt_cost(u, P) if u and u.get("model") in P and u.get("stopReason") != "error" else None),
+                        "cacheRead": u.get("cacheRead"), "prompt": (u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)) if u else None})
+    return out
+
+
+def markdown(res: dict, ids: list[str], P: dict) -> str:
+    f = lambda x, d=4: "n/a" if x is None else f"{x:.{d}f}"
+    L = ["| Config | Passed | Cost per passed task, paid | Cost per passed task, list $ (cached / uncached / output) | Total list cost, all held-out tasks | Cache hit rate | Median latency per LLM call | Median wall-clock per task (agent) | Switches |",
+         "|---|---|---|---|---|---|---|---|---|"]
+    for cfg, r in res.items():
+        c = r["cost"]
+        split = "n/a (0 passed)" if not r["passed"] else (
+            f"${f(r['per_passed'])} (${f(c['cached']/r['passed'])} / ${f(c['uncached']/r['passed'])} / ${f(c['output']/r['passed'])})")
+        L.append(f"| {cfg} | {r['passed']}/{r['n']} | $0 | {split} | ${c['total']:.4f} | {r['cache_hit']:.1%} | {f(r['median_latency_s'],1)} s | {f(r['median_wall_s'],0)} s | {r['switches']} |")
+    L += ["", "| Task | " + " | ".join(f"{c}: reward, LLM calls, list $, agent time" for c in res) + " |",
+          "|---|" + "---|" * len(res)]
+    for i in ids:
+        cells = []
+        for cfg, r in res.items():
+            t = r["tasks"].get(i)
+            if not t:
+                cells.append("missing")
+                continue
+            rew = "no result (" + (t["exception"] or "?") + ")" if t["reward"] is None else f"{t['reward']:g}"
+            cells.append(f"{rew}, {len(t['calls'])}, ${sum(call_cost(c, P) for c in t['calls']):.4f}, {f(t['wall'],0)} s")
+        L.append(f"| `{i}` | " + " | ".join(cells) + " |")
+    L += ["", "| Config | LLM calls | Calls that errored | Model mix (calls) | Harbor retries |", "|---|---|---|---|---|"]
+    for cfg, r in res.items():
+        nerr = sum(1 for t in r["tasks"].values() for c in t["calls"] if c["error"])
+        mix = ", ".join(f"{k.split('/')[-1]}: {v}" for k, v in sorted(r["mix"].items(), key=lambda kv: -kv[1]))
+        L.append(f"| {cfg} | {r['calls']} | {nerr} | {mix} | {r.get('retries', 0)} |")
+    if "Best" in res:
+        ec = estimate_check(res["Best"], P)
+        if ec.get("n"):
+            L += ["", "Estimates against reported usage (Best, call-level decisions whose call returned usage):", "",
+                  "| Calls checked | Prompt tokens, estimate / reported (median, p10–p90) | Within ±10% | Cached tokens exact | Cached within 5% of prompt | Estimated prompt cost | Reported prompt cost at list price |",
+                  "|---|---|---|---|---|---|---|",
+                  f"| {ec['n']} | {ec['prompt_ratio_median']:.3f} ({ec['prompt_ratio_p10']:.3f}–{ec['prompt_ratio_p90']:.3f}) | {ec['prompt_within_10pct']:.0%} | {ec['cached_exact']:.0%} | {ec['cached_within_5pct_of_prompt']:.0%} | ${ec['est_usd_total']:.4f} | ${ec['usd_total']:.4f} |"]
+        efc = effort_changes(res["Best"])
+        if efc:
+            kept = sum(1 for x in efc if x["read_after"] >= x["read_before"] and x["read_after"] > 0)
+            L += ["", f"Effort changes on the same model between consecutive calls (Best): {len(efc)}; cache reads kept or grew on {kept}.", "",
+                  "| Task | Call | Model | Effort | Cache read before → after | Prompt tokens after |", "|---|---|---|---|---|---|"]
+            for x in efc:
+                L.append(f"| `{x['task']}` | {x['call']} | {x['model'].split('/')[-1]} | {x['from']} → {x['to']} | {x['read_before']} → {x['read_after']} | {x['prompt_after']} |")
+        sr = switch_rows(res["Best"], P)
+        if sr:
+            L += ["", "Every switch in the Best runs (estimates logged before the call; prompt cost at list price):", "",
+                  "| Task | Call | Level | From → to | Rule | Stay: cached / uncached tokens, $ | Switch: cached / uncached tokens, $ | Pays back in calls | Reported: cache read / prompt tokens, $ |",
+                  "|---|---|---|---|---|---|---|---|---|"]
+            for x in sr:
+                st, sw = x["stay"], x["switch"]
+                L.append(f"| `{x['task']}` | {x['call']} | {x['level']} | {x['from']} → {x['to']} | `{x['rule']}` | "
+                         f"{st.get('cachedTokens','-')} / {st.get('uncachedTokens','-')}, ${f(st.get('usd'),5)} | "
+                         f"{sw.get('cachedTokens','-')} / {sw.get('uncachedTokens','-')}, ${f(sw.get('usd'),5)} | {x['payback'] if x['payback'] is not None else '-'} | "
+                         f"{x['cacheRead'] if x['cacheRead'] is not None else '-'} / {x['prompt'] if x['prompt'] is not None else '-'}, ${f(x['actual'],5)} |")
+    return "\n".join(L) + "\n"
 
 
 def collect(job: Path, r: dict) -> None:
@@ -153,6 +295,7 @@ def main() -> None:
     ap.add_argument("--ids", default="HELDOUT.md")
     ap.add_argument("--collect", action="store_true")
     ap.add_argument("--json", default=None, help="also write all figures to this file")
+    ap.add_argument("--md", default=None, help="also write the RESULTS.md tables to this file")
     a = ap.parse_args()
     ids = list(dict.fromkeys(TASK_ID.findall((REPO / a.ids).read_text(encoding="utf-8"))))
     P = prices()
@@ -181,8 +324,10 @@ def main() -> None:
             t = r["tasks"].get(i)
             if t:
                 print(f"   {i}: reward={t['reward']} wall={f(t['wall'],0)}s calls={len(t['calls'])} switches={t['switches']} exception={t['exception']}")
+    if a.md:
+        Path(a.md).write_text(markdown(res, ids, P), encoding="utf-8")
     if a.json:
-        slim = {k: {kk: vv for kk, vv in v.items() if kk != "tasks"} | {"tasks": {n: {kk: vv for kk, vv in t.items() if kk not in ('dir', 'calls')} | {"calls": len(t['calls'])} for n, t in v["tasks"].items()}} for k, v in res.items()}
+        slim = {k: {kk: vv for kk, vv in v.items() if kk != "tasks"} | {"tasks": {n: {kk: vv for kk, vv in t.items() if kk not in ('dir', 'calls', 'decision_records')} | {"calls": len(t['calls'])} for n, t in v["tasks"].items()}} for k, v in res.items()}
         Path(a.json).write_text(json.dumps(slim, indent=2, default=str), encoding="utf-8")
 
 

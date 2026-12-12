@@ -29,6 +29,8 @@ Raw: `raw/2026-12-10-error-fallback.*` (Hydrogen 429 -> 3.8 Flash 503 x3 -> Nemo
 
 ## 3. Caching on the free routes
 
+**Corrected 2026-12-11** (`2026-12-11-pool-and-levels.md`, section 5): Nemotron 3 Ultra on NVIDIA build does cache, in 4,384-token blocks, so prompts under about 4.4K tokens never show a read. The original note follows.
+
 Nemotron 3 Ultra reported `cacheRead = 0` on every call through both OpenRouter `:free` and NVIDIA build,
 including calls that resent a 2,000-token prefix a few seconds later. So on these routes the cheap model's
 cache is always cold, and the switch-cost model treats it that way once observed (see DESIGN.md).

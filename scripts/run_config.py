@@ -66,6 +66,13 @@ def main() -> int:
         "-a", agent, "-m", model, "--ak", f"version={PI_VERSION}", "--ak", f"max_turns={MAX_TURNS}",
         "--env-file", ".env", "-o", a.jobs, "--job-name", a.job_name or a.config,
         "-n", str(a.concurrent), "-y", "--skip-credential-checks",
+        # Pi is installed from the network in every task container (~100 s). Setup failures
+        # happen before the agent's first model call, so they say nothing about a configuration:
+        # allow twice Harbor's 360 s and retry such a trial once. Same for A, B and Best.
+        "--agent-setup-timeout-multiplier", "2",
+        "--max-retries", "1",
+        "--retry-include", "AgentSetupTimeoutError",
+        "--retry-include", "EnvironmentStartTimeoutError",
     ]
     for i in ids:
         cmd += ["-i", f"swe-rebench/{i}"]
