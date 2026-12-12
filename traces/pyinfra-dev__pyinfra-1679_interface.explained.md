@@ -13,7 +13,7 @@ Costs are the prompt side at list prices. "Stay" = the estimate for staying on t
 | 4 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00007 | - | $0.00015 | 6183 → 4224 |
 | 5 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00007 | - | $0.00007 | 6300 → 6336 |
 | 6 | Ultra | switch Lightning → Ultra, effort high | `step-up:no-progress(6)` | 6 turns without a successful edit (threshold 6) | $0.00007 | $0.00199 | $0.00183 | 0 → 0 |
-| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 6 (minimum 3) | $0.00123 | - | $0.00121 | 4384 → 4384 |
+| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 1 call since the switch at call 6 (minimum 3) | $0.00123 | - | $0.00121 | 4384 → 4384 |
 | 8 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 6 (minimum 3) | $0.00217 | - | $0.00336 | 4384 → 0 |
 | 9 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (9 turns without a successful edit) | $0.00140 | - | $0.00140 | 8768 → 8768 |
 | 10 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (10 turns without a successful edit) | $0.00177 | - | $0.00177 | 8768 → 8768 |
@@ -22,11 +22,11 @@ Costs are the prompt side at list prices. "Stay" = the estimate for staying on t
 | 13 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (13 turns without a successful edit) | $0.00138 | - | $0.00134 | 13152 → 13152 |
 | 14 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (14 turns without a successful edit) | $0.00153 | - | $0.00152 | 13152 → 13152 |
 | 15 | Lightning | switch Ultra → Lightning, effort medium | `step-down:quiet` | 6+ calls on strong since the step-up at call 6 with no step-up signal, and the switch pays back | $0.00192 | $0.00059 | $0.00074 | 6498 → 0 |
-| 16 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 15 (minimum 3) | $0.00019 | - | $0.00019 | 14721 → 14784 |
+| 16 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 call since the switch at call 15 (minimum 3) | $0.00019 | - | $0.00019 | 14721 → 14784 |
 | 17 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 15 (minimum 3) | $0.00018 | - | $0.00021 | 15643 → 14784 |
 | 18 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00017 | - | $0.00023 | 16122 → 14784 |
 | 19 | Ultra | switch Lightning → Ultra, effort high | `step-up:failed-commands(2)` | 2 failed shell commands in the last 8 tool results (threshold 2) | $0.00019 | $0.00196 | $0.00256 | 13152 → 13152 |
-| 20 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 1 calls since the switch at call 19 (minimum 3) | $0.00167 | - | $0.00167 | 17536 → 17536 |
+| 20 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 1 call since the switch at call 19 (minimum 3) | $0.00167 | - | $0.00167 | 17536 → 17536 |
 | 21 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 2 calls since the switch at call 19 (minimum 3) | $0.00184 | - | $0.00185 | 17536 → 17536 |
 | 22 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failed shell commands in the last 8 tool results; 3 failing test outputs; 6 turns without a successful edit) | $0.00241 | - | $0.00240 | 17536 → 17536 |
 | 23 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (3 failed shell commands in the last 8 tool results; 3 failing test outputs; one file edited 3 times) | $0.00151 | - | $0.00152 | 21920 → 21920 |
@@ -36,10 +36,10 @@ Costs are the prompt side at list prices. "Stay" = the estimate for staying on t
 | 27 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00206 | - | $0.00207 | 21920 → 21920 |
 | 28 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (one file edited 5 times) | $0.00211 | - | $0.00212 | 21920 → 21920 |
 | 29 | Lightning | switch Ultra → Lightning, effort medium | `step-down:tests-pass` | tests pass again since the step-up at call 19, and the switch pays back | $0.00226 | $0.00059 | $0.00051 | 16481 → 14784 |
-| 30 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 29 (minimum 3) | $0.00026 | - | $0.00029 | 21949 → 21120 |
+| 30 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 call since the switch at call 29 (minimum 3) | $0.00026 | - | $0.00029 | 21949 → 21120 |
 | 31 | Lightning | stay on Lightning, effort high | `no-switch:guard` | switch guard: 2 calls since the switch at call 29 (minimum 3) | $0.00026 | - | $0.00024 | 22699 → 23232 |
 | 32 | Ultra | switch Lightning → Ultra, effort high | `step-up:failed-commands(3)` | 3 failed shell commands in the last 8 tool results (threshold 2) | $0.00027 | $0.00199 | $0.00294 | 21920 → 21920 |
-| 33 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 1 calls since the switch at call 32 (minimum 3) | $0.00214 | - | $0.00216 | 26304 → 26304 |
+| 33 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 1 call since the switch at call 32 (minimum 3) | $0.00214 | - | $0.00216 | 26304 → 26304 |
 | 34 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 2 calls since the switch at call 32 (minimum 3) | $0.00230 | - | $0.00230 | 26304 → 26304 |
 | 35 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (4 failed shell commands in the last 8 tool results; 4 failing test outputs; one file edited 5 times) | $0.00245 | - | $0.00246 | 26304 → 26304 |
 | 36 | Ultra | stay on Ultra, effort high | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (4 failed shell commands in the last 8 tool results; 4 failing test outputs; one file edited 5 times) | $0.00262 | - | $0.00263 | 26304 → 26304 |

@@ -13,7 +13,7 @@ Costs are the prompt side at list prices. "Stay" = the estimate for staying on t
 | 4 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00016 | - | $0.00022 | 7794 → 6336 |
 | 5 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00013 | - | $0.00016 | 9383 → 8448 |
 | 6 | Ultra | switch Lightning → Ultra, effort high | `step-up:no-progress(6)` | 6 turns without a successful edit (threshold 6) | $0.00011 | $0.00307 | $0.00287 | 0 → 0 |
-| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 6 (minimum 3) | $0.00089 | - | $0.00091 | 8768 → 8768 |
+| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 1 call since the switch at call 6 (minimum 3) | $0.00089 | - | $0.00091 | 8768 → 8768 |
 | 8 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 6 (minimum 3) | $0.00093 | - | $0.00093 | 8768 → 8768 |
 | 9 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (9 turns without a successful edit) | $0.00097 | - | $0.00097 | 8768 → 8768 |
 | 10 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (10 turns without a successful edit) | $0.00189 | - | $0.00187 | 8768 → 8768 |

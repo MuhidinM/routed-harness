@@ -70,7 +70,8 @@ def why(r: dict, ctx: dict) -> str:
     if rule == "no-switch:guard":
         if ctx["switches"] >= GUARD["maxSwitchesPerTask"]:
             return f"switch guard: all {GUARD['maxSwitchesPerTask']} switches used (last at call {ctx['last_switch']})"
-        return f"switch guard: {r.get('call') - ctx['last_switch']} calls since the switch at call {ctx['last_switch']} (minimum {GUARD['minCallsBetweenSwitches']})"
+        n = r.get("call") - ctx["last_switch"]
+        return f"switch guard: {n} call{'s' if n != 1 else ''} since the switch at call {ctx['last_switch']} (minimum {GUARD['minCallsBetweenSwitches']})"
     if rule == "stay":
         cur = r.get("from") or r.get("to")
         on = signals_on(s)

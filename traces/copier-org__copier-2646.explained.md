@@ -13,7 +13,7 @@ Costs are the prompt side at list prices. "Stay" = the estimate for staying on t
 | 4 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00007 | - | $0.00011 | 5277 → 4224 |
 | 5 | Lightning | stay on Lightning, effort medium | `stay` | on the cheap tier and no step-up signal over its threshold; engine advised tier 1 at 0.70 | $0.00011 | - | $0.00016 | 5675 → 4224 |
 | 6 | Ultra | switch Lightning → Ultra, effort high | `step-up:no-progress(6)` | 6 turns without a successful edit (threshold 6) | $0.00008 | $0.00206 | $0.00203 | 0 → 0 |
-| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 6 (minimum 3) | $0.00161 | - | $0.00269 | 4384 → 0 |
+| 7 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 1 call since the switch at call 6 (minimum 3) | $0.00161 | - | $0.00269 | 4384 → 0 |
 | 8 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 6 (minimum 3) | $0.00065 | - | $0.00067 | 8768 → 8768 |
 | 9 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (9 turns without a successful edit) | $0.00090 | - | $0.00089 | 8768 → 8768 |
 | 10 | Ultra | stay on Ultra, effort medium | `stay` | on strong; no step-down: tests have not passed since the step-up, and a step-up signal is still on (10 turns without a successful edit) | $0.00116 | - | $0.00115 | 8768 → 8768 |
@@ -84,12 +84,12 @@ Costs are the prompt side at list prices. "Stay" = the estimate for staying on t
 | 75 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 3 failed commands; 3 failing test runs; same file edited 5x; 27 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00285 | - | $0.00286 | 39456 → 39456 |
 | 76 | Ultra | stay on Ultra, effort high | `stay` | tests pass again, but the engine advised strong (tier 2 at 0.80: 2 failed commands; 2 failing test runs; same file edited 5x; 28 turns without an edit; tests pass again), which holds the step-down (policy.ts:172-173) | $0.00298 | - | $0.00298 | 39456 → 39456 |
 | 77 | Lightning | switch Ultra → Lightning, effort medium | `step-down:tests-pass` | tests pass again since the step-up at call 6, and the switch pays back | $0.00316 | $0.00210 | $0.00196 | 0 → 0 |
-| 78 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 77 (minimum 3) | $0.00040 | - | $0.00045 | 39153 → 38016 |
+| 78 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 call since the switch at call 77 (minimum 3) | $0.00040 | - | $0.00045 | 39153 → 38016 |
 | 79 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 77 (minimum 3) | $0.00041 | - | $0.00047 | 39428 → 38016 |
 | 80 | Ultra | switch Lightning → Ultra, effort high | `step-up:same-file-edits(5)` | one file edited 5 times in the task (threshold 3) | $0.00044 | $0.00272 | $0.00344 | 39456 → 39456 |
-| 81 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 1 calls since the switch at call 80 (minimum 3) | $0.00348 | - | $0.00349 | 39456 → 39456 |
+| 81 | Ultra | stay on Ultra, effort high | `no-switch:guard` | switch guard: 1 call since the switch at call 80 (minimum 3) | $0.00348 | - | $0.00349 | 39456 → 39456 |
 | 82 | Ultra | stay on Ultra, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 80 (minimum 3) | $0.00367 | - | $0.00370 | 39456 → 39456 |
 | 83 | Lightning | switch Ultra → Lightning, effort medium | `step-down:tests-pass` | tests pass again since the step-up at call 80, and the switch pays back | $0.00287 | $0.00064 | $0.00049 | 39857 → 40128 |
-| 84 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 calls since the switch at call 83 (minimum 3) | $0.00046 | - | $0.00045 | 41915 → 42240 |
+| 84 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 1 call since the switch at call 83 (minimum 3) | $0.00046 | - | $0.00045 | 41915 → 42240 |
 | 85 | Lightning | stay on Lightning, effort medium | `no-switch:guard` | switch guard: 2 calls since the switch at call 83 (minimum 3) | $0.00044 | - | $0.00046 | 42751 → 42240 |
 | 86 | Ultra | switch Lightning → Ultra, effort high | `step-up:same-file-edits(5)` | one file edited 5 times in the task (threshold 3) | $0.00045 | $0.00356 | $0.00328 | 39456 → 43840 |
