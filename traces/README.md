@@ -29,7 +29,7 @@ Other record types: `plugin_loaded` (first line; `harbor` is set inside a Harbor
 | Rule in the record | Meaning | Code |
 |---|---|---|
 | `direct-request-to-cheap`, `direct-request;floor:…` | A compaction summary or other request outside the loop goes to the cheapest model the floor allows | `policy.ts:92-95` |
-| `error-429-backoff`, `error-503-backoff`, `error-…-fallback`, `error-413-switch-provider`, `retry-same-model` | After a provider error: wait (5 s, then 20 s for 429), then move along the fallback chain, never below a floor | `policy.ts:99-118` |
+| `error-429-backoff`, `error-503-backoff`, `error-…-fallback`, `error-413-switch-provider`, `retry-same-model` | After a provider error: wait (5 s, then 20 s for 429), then move along the fallback chain (in 0.5.0, which wrote these records, a retry could stay below a floor first seen on that call: KNOWN_GAPS 12; none happened here) | `policy.ts:99-118` |
 | `start-cheap`, `start-strong:engine`, `floor:payments-and-auth` | First call of the task | `policy.ts:122-126` |
 | `unavailable:<model>->fallback` | The current model is cooling down after errors | `policy.ts:132-135` |
 | `floor:payments-and-auth` | A touched path or the task text matches the floor: strong model at once | `policy.ts:138` |

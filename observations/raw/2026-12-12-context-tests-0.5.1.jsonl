@@ -1,4 +1,4 @@
-{"test":"no request-rewriting hook","pass":true,"events":["agent_before_settle","agent_settled","message_end","session_compact","session_start"]}
+{"test":"no request-rewriting hook","pass":true,"events":["agent_before_settle","agent_settled","message_end","session_compact","session_start","tool_call"]}
 {"test":"the only tool the plugin adds is delegate_subtask","pass":true,"tools":["delegate_subtask"]}
 {"test":"route() leaves the messages unchanged and returns only a model and an effort","pass":true,"returned":["model","thinkingLevel"]}
 {"test":"continue note is appended, existing entries untouched","pass":true,"error":"quota exceeded","entriesBefore":2,"entriesAfter":3,"appended":"router-error-continue"}
@@ -11,8 +11,9 @@
 {"test":"after the compaction the call number keeps counting (0.5.0 restarted it lower: KNOWN_GAPS 17)","pass":true,"callBefore":2,"callAfter":3,"ruleAfter":"no-switch:guard"}
 {"test":"tests that pass after the compaction count as passing since the step-up (the step-up point moves with the numbers)","pass":true,"testsPassedSinceStepUp":true}
 {"test":"a retry keeps the number of the call it retries","pass":true,"calls":["1:user","1:retry"]}
+{"test":"after an overflow compaction the retried call keeps its number","pass":true,"calls":["0:user","1:continuation","1:retry"]}
 {"test":"switching drops the previous model's thinking; the same model keeps it","pass":true,"blocksSentToUltra":["text"],"blocksSentToLightning":["thinking","text"]}
 {"test":"a sub-task spec has goal, known facts, files and done-when, and nothing else from the parent","pass":true,"sections":["## Goal","## What the parent already knows","## Files to start from","## Done when"],"chars":377}
 {"test":"the spec is capped at subtasks.maxSpecChars","pass":true,"cappedAt":6000}
 {"test":"a sub-task child does not route or rewrite: Pi's own context handling, pinned model","pass":true,"registeredInChild":["tool_call"]}
-{"total":17,"failed":0}
+{"total":18,"failed":0}

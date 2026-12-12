@@ -165,6 +165,25 @@ async function compactionScenario(compact: boolean) {
 	check("a retry keeps the number of the call it retries", recs.length === 2 && recs[0].call === recs[1].call && recs[1].reason === "retry", { calls: recs.map((r: any) => `${r.call}:${r.reason}`) });
 }
 
+// An overflow compaction: Pi summarises, then retries the call that hit the context limit. The retry keeps its number.
+{
+	const H = harness("overflow-retry");
+	await H.emit("session_start", {});
+	const a0 = asst(LIGHTNING, 5000, 0, [bash("c1", "ls")]);
+	const m1 = [user("Fix it."), a0, result("c1", "a.py")];
+	await H.route([user("Fix it.")]);
+	await H.emit("message_end", { message: a0 });
+	await H.route(m1, "continuation");
+	await H.emit("message_end", { message: { ...asst(LIGHTNING, 0, 0), stopReason: "error", errorMessage: "400 maximum context length exceeded" } });
+	await H.route(m1, "direct");
+	await H.emit("message_end", { message: { ...asst(LIGHTNING, 4000, 0), stopReason: "stop" } });
+	await H.emit("session_compact", { reason: "overflow", willRetry: true });
+	await H.route([user("Summary: listed the files.")], "retry");
+	await H.emit("message_end", { message: asst(LIGHTNING, 900, 0) });
+	const recs = H.records().filter((r: any) => r.reason !== "direct");
+	check("after an overflow compaction the retried call keeps its number", recs.length === 3 && recs[2].reason === "retry" && recs[2].call === recs[1].call, { calls: recs.map((r: any) => `${r.call}:${r.reason}`) });
+}
+
 // 5. What a switch loses: Pi's own transform drops another model's thinking blocks.
 {
 	const { transformMessages } = await import(PI_AI);

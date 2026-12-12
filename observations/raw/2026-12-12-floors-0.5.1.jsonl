@@ -4,8 +4,11 @@
 {"test":"retry after \"500\" on the cheap model under a new floor moves up","pass":true,"to":"strong","rule":"retry-same-model;floor-check:payments-and-auth"}
 {"test":"a floor holds for the rest of the task once it applied","pass":true,"first":"strong floor:payments-and-auth","later":"strong floor:payments-and-auth"}
 {"test":"a 6-hour quota cooldown survives a retry streak","pass":true,"cooldownLeftMin":360}
-{"test":"200,000 random states: no decision below the floor","pass":true,"statesUnderAFloor":119799,"belowFloor":0,"examples":[]}
+{"test":"200,000 random states: no decision below the floor","pass":true,"statesUnderAFloor":127790,"belowFloor":0,"examples":[]}
 {"test":"catalog fallback under a floor refuses the cheap models instead of using them","pass":true,"error":"no model at or above the floor (tier 2) in the fallback chain of strong is in Pi's catalog with credentials"}
+{"test":"routing off: with the pinned model missing, the catalog fallback refuses the cheap models","pass":true,"error":"no model at or above the floor (tier 2) in the fallback chain of strong is in Pi's catalog with credentials"}
+{"test":"main session: a cheap model's edit on a floor path is blocked and the next call runs at the floor; other paths and the strong model are not blocked","pass":true,"blockedOnCheap":true,"otherBlocked":false,"nextModel":"nvidia/nemotron-3-ultra-550b-a55b","blockedOnStrong":false}
+{"test":"task text: a floor path inside a sentence raises the floor; a bare word does not","pass":true,"inSentence":2,"quoted":2,"atStart":2,"bareWord":0}
 {"test":"a tier-1 sub-task child is blocked from floor paths; a tier-2 child and other paths are not","pass":true,"blocked":{"tier1-payments":true,"tier1-other":false,"tier2-payments":false,"tier2-other":false}}
 {"test":"a sub-task started under the parent's floor gets a model at that floor","pass":true,"to":"strong","rule":"floor:payments-and-auth"}
-{"total":10,"failed":0}
+{"total":13,"failed":0}

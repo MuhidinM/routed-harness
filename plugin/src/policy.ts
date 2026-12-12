@@ -1,6 +1,6 @@
 // The policy. Reads one JSON file a non-engineer can follow (see POLICY.md) and turns an engine's
-// advice into a decision. Floors are applied last, after the engine's answer, so no advice and no
-// task text can take a call below a floor.
+// advice into a decision. Floors are applied after the engine's answer, and (0.5.1) every result passes
+// a last floor check, so once a floor applies no advice, retry or fallback takes a call below it.
 
 import { readFileSync } from "node:fs";
 import { estimateNextCall, paysBackInCalls, type CacheState } from "./cost.ts"; import { validatePolicy } from "./validate.ts";
@@ -44,7 +44,7 @@ export function floorTier(p: Policy, s: Signals): { tier: number; name: string |
 	let best = { tier: 0, name: null as string | null };
 	for (const f of p.floors) {
 		const re = new RegExp(f.pathPattern);
-		const hit = s.touchedPaths.some((x) => re.test(x)) || re.test(s.userText);
+		const hit = s.touchedPaths.some((x) => re.test(x)) || re.test(s.userText) || s.userText.split(/[\s`'"(),;:<>\[\]{}]+/).some((w) => w.includes("/") && re.test(w)); // 0.5.1: a path inside a sentence counts
 		if (hit && f.minTier > best.tier) best = { tier: f.minTier, name: f.name };
 	}
 	return best;

@@ -10,7 +10,7 @@ Client scenario: Copperline (fictional payments company), from the TRP2 Week 1 b
 | Harbor | `harbor==0.28.0`, dataset `swe-rebench/swe-rebench-leaderboard` |
 | Agent adapter | Harbor's built-in `pi` adapter, subclassed in [`harbor_agent/routed_pi.py`](harbor_agent/routed_pi.py): `PinnedPi` (A, B) and `RoutedPi` (Best) |
 | Model pool | Nemotron 3 Ultra (strong, A) and Nemotron 3.5 Lightning 30B (cheap, B) on NVIDIA build; Inkling 2 Mini (NVIDIA build), Gemini 3.8 Flash and Gemma 4 26B (Google AI Studio) as backups. All free tiers. Every configuration is capped at 100 turns per task. |
-| Versions | Held-out runs: plugin and policy 0.5.0, frozen at commit 97ea8d5 (tag `freeze-0.5.0`) before the ids were posted. `main` carries 0.5.1, changed on 2026-12-12 after the first grade: floor and policy-file fixes, one error-pattern fix, call numbers across a compaction (POLICY.md "Changes"). Replaying the held-out records through 0.5.1 gives the same 275 decisions and 270 estimates (`scripts/replay.ts`), so every figure in RESULTS.md stands. |
+| Versions | Held-out runs: plugin and policy 0.5.0, frozen at commit 97ea8d5 (tag `freeze-0.5.0`) before the ids were posted. `main` carries 0.5.1, changed on 2026-12-12 after the first grade: floor fixes (a last floor check, a floor that holds for the task, guards on file tools), policy-file validation, one error-pattern fix, call numbers across a compaction (POLICY.md "Changes"). Replaying the held-out records through 0.5.1 gives the same 275 decisions and 270 estimates (`scripts/replay.ts`), so every figure in RESULTS.md stands. |
 
 | Document | What it holds |
 |---|---|
@@ -66,7 +66,7 @@ Each configuration runs one trial at a time (two at once crashed WSL on our 16 G
 
 | Path | What it holds |
 |---|---|
-| `plugin/src/` | The plugin: `index.ts` (virtual model, `/route`, receipts, sub-task tool), `policy.ts`, `engines.ts`, `cost.ts`, `signals.ts`, `subtask.ts`, `trace.ts` |
+| `plugin/src/` | The plugin: `index.ts` (virtual model, `/route`, receipts, sub-task tool, floor guards), `policy.ts`, `validate.ts` (policy file check, 0.5.1), `engines.ts`, `cost.ts`, `signals.ts`, `subtask.ts`, `trace.ts` |
 | `policy/` | The policy file |
 | `harbor_agent/` | Harbor agent classes |
 | `src` | A symbolic link to `plugin/src`, for tools that look for code in `src/`. It is not a copy: the plugin's only code is `plugin/src/`. |

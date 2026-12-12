@@ -125,6 +125,54 @@ if (!SEARCH_ONLY) {
 	check("catalog fallback under a floor refuses the cheap models instead of using them", /at or above the floor/.test(error), { error: error.slice(0, 120) });
 }
 
+// Routing off: a pinned model missing from Pi's catalog is replaced only at the pinned (top) tier.
+if (!SEARCH_ONLY) {
+	const dir = mkdtempSync(join(tmpdir(), "floors-off-"));
+	process.env.ROUTER_TRACE_DIR = dir;
+	process.env.ROUTER_TASK_ID = "off";
+	process.env.ROUTER_OFF = "1";
+	let vm: any = null;
+	routedHarness({ on: () => {}, registerVirtualModel: (d: any) => (vm = d), registerTool: () => {}, registerCommand: () => {}, setModel: async () => false, appendUsage: () => {} } as any);
+	delete process.env.ROUTER_OFF;
+	const missing = new Set(["nvidia/nemotron-3-ultra-550b-a55b", "gemini-3.8-flash"]);
+	const ctx: any = { cwd: dir, hasUI: false, ui: { notify: () => {} }, abort: () => {}, sessionManager: { getSessionId: () => "o" },
+		modelRegistry: { find: (provider: string, id: string) => (missing.has(id) ? undefined : { provider, id }) } };
+	let error = "";
+	try {
+		await vm.route({ messages: [{ role: "user", content: "Fix the fee rounding in src/payments/fees.py." }], reason: "user", signal: new AbortController().signal }, ctx);
+	} catch (e) {
+		error = (e as Error).message;
+	}
+	check("routing off: with the pinned model missing, the catalog fallback refuses the cheap models", /at or above the floor \(tier 2\)/.test(error), { error: error.slice(0, 120) });
+}
+
+// Main session: the call that first names a floor path was chosen without the floor. On a model below
+// the floor its file tool call is blocked, the floor is kept, and the next call runs at the floor.
+if (!SEARCH_ONLY) {
+	const dir = mkdtempSync(join(tmpdir(), "floors-parent-"));
+	process.env.ROUTER_TRACE_DIR = dir;
+	process.env.ROUTER_TASK_ID = "parent";
+	let vm: any = null;
+	const h: Record<string, Function> = {};
+	routedHarness({ on: (e: string, f: Function) => (h[e] = f), registerVirtualModel: (d: any) => (vm = d), registerTool: () => {}, registerCommand: () => {}, setModel: async () => true, appendUsage: () => {} } as any);
+	const ctx: any = { cwd: dir, hasUI: false, ui: { notify: () => {} }, abort: () => {}, sessionManager: { getSessionId: () => "p" }, modelRegistry: { find: (provider: string, id: string) => ({ provider, id }) } };
+	const go = (messages: any[]) => vm.route({ messages, reason: "user", signal: new AbortController().signal }, ctx);
+	await go([{ role: "user", content: "Tidy the code." }]); // call 0: no floor, cheap model
+	const onCheap = await h.tool_call({ toolName: "edit", input: { path: "src/payments/fees.py" } });
+	const other = await h.tool_call({ toolName: "edit", input: { path: "src/app.py" } });
+	const r = await go([{ role: "user", content: "Tidy the code." }]); // next call; the blocked path is not even in the messages
+	const onStrong = await h.tool_call({ toolName: "edit", input: { path: "src/payments/fees.py" } });
+	check("main session: a cheap model's edit on a floor path is blocked and the next call runs at the floor; other paths and the strong model are not blocked",
+		onCheap?.block === true && other === undefined && r.model.id.includes("ultra") && onStrong === undefined, { blockedOnCheap: onCheap?.block === true, otherBlocked: other?.block === true, nextModel: r.model.id, blockedOnStrong: onStrong?.block === true });
+}
+
+// Task text: a path inside a sentence raises the floor (0.5.0 matched only at the very start or after a "/"); a bare word does not.
+if (!SEARCH_ONLY) {
+	const t = (userText: string) => floorTier(p, { ...base, touchedPaths: [], userText }).tier;
+	const seen = { inSentence: t("Fix the fee rounding in payments/fees.py"), quoted: t("Fix `auth/login.py`"), atStart: t("src/payments/fees.py is wrong"), bareWord: t("Fix the payments flow") };
+	check("task text: a floor path inside a sentence raises the floor; a bare word does not", seen.inSentence === 2 && seen.quoted === 2 && seen.atStart === 2 && seen.bareWord === 0, seen);
+}
+
 // Route 4: a sub-task child runs pinned; under a floor it cannot open the floor's paths on a cheap model.
 if (!SEARCH_ONLY) {
 	process.env.ROUTER_CHILD = "1";

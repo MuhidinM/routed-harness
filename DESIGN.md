@@ -1,6 +1,6 @@
 # Design
 
-One Pi 1.8.0 extension ([`plugin/src/index.ts`](plugin/src/index.ts)) registers a virtual model, `router/auto`. Pi calls its `route()` before every LLM request; `route()` returns the real model and thinking level. No request is rewritten (no `before_provider_request`). The plugin adds to Pi's context only the `delegate_subtask` tool (its schema, a one-line entry in the tool list and one guideline), and, after a provider error that ends Pi's run, a hidden "continue the task" note ([`index.ts:246-256`](plugin/src/index.ts)). Both are appended, so the cached prefix survives.
+One Pi 1.8.0 extension ([`plugin/src/index.ts`](plugin/src/index.ts)) registers a virtual model, `router/auto`. Pi calls its `route()` before every LLM request; `route()` returns the real model and thinking level. No request is rewritten (no `before_provider_request`). The plugin adds to Pi's context only the `delegate_subtask` tool (its schema, a one-line entry in the tool list and one guideline), and, after a provider error that ends Pi's run, a hidden "continue the task" note ([`index.ts:246-256`](plugin/src/index.ts)). In 0.5.1 a file tool call on a floor path by a model below the floor is blocked, and Pi puts the block message in as that call's tool result. All are appended, so the cached prefix survives.
 
 ## Engines and their shared interface
 
@@ -14,14 +14,14 @@ interface Advice { tier: number; effort: "low" | "medium" | "high"; confidence: 
 | `rules` (Best) | No | Score: +2 for ≥2 failed commands, +2 for ≥2 failing test runs, +1 for one file edited ≥3 times, +1 for ≥6 turns without progress, ±1 for hard or easy words in the first message, −2 when tests pass again. Score ≥2 → tier 2; confidence = min(0.95, 0.55 + 0.1 × \|score − 1.5\|). |
 | `llm` | Gemma 4 31B (Google) | The same signals plus the task text, fenced as untrusted, in a JSON-only prompt. Any error → `rules`. As shipped it always falls back (FAILURES.md H-E1). |
 
-Engines see only `Signals` ([`signals.ts`](plugin/src/signals.ts)), counted from the transcript, never the policy. `decide()` ([`policy.ts`](plugin/src/policy.ts)) checks floors after the advice, so advice or task text can raise a tier but not lower one below a floor. In 0.5.1 every result passes a last floor check (`tests/floors.ts`); in 0.5.0, which ran on the held-out tasks, four rare routes could still run below a floor (KNOWN_GAPS 12). `ROUTER_ENGINE=llm` swaps engines with no policy change ([`tests/engine-swap.ts`](tests/engine-swap.ts)).
+Engines see only `Signals` ([`signals.ts`](plugin/src/signals.ts)), counted from the transcript, never the policy. `decide()` ([`policy.ts`](plugin/src/policy.ts)) checks floors after the advice, so advice or task text can raise a tier but not lower one below a floor. Once a floor applies, `decide()` never returns a model below it (0.5.1). A floor applies from the call after a floor path appears in a file tool's path argument or in the latest user message; in the main session a file tool call on a floor path made by a model below the floor is blocked, so the step is redone at the floor. Shell commands are not checked (KNOWN_GAPS 10). In 0.5.0, which ran on the held-out tasks, four rare routes could still run below a floor (KNOWN_GAPS 12). `ROUTER_ENGINE=llm` swaps engines with no policy change ([`tests/engine-swap.ts`](tests/engine-swap.ts)).
 
 ## Levels of routing and the context each receives
 
 | Level | Where | Context the model receives | Cost |
 |---|---|---|---|
 | Per call | `route()`, before every request | Pi's request: system prompt, tools, whole history | A switch resends the whole prefix to a model whose cache may be cold |
-| Per sub-task | `delegate_subtask` → a fresh `pi -p --no-session` child, pinned to one model | Pi's system prompt and tools plus a written spec: goal, what the parent knows, files, how to tell it is done (≤ 6,000 chars). Not the history. | Cold on any model, so a model change costs nothing extra. Child calls are added to the parent's usage and traced as one `level: "subtask"` record. |
+| Per sub-task | `delegate_subtask` → a fresh `pi -p --no-session` child, pinned to one model (0.5.1: the child loads the plugin only for its floor guard) | Pi's system prompt and tools plus a written spec: goal, what the parent knows, files, how to tell it is done (≤ 6,000 chars). Not the history. | Cold on any model, so a model change costs nothing extra. Child calls are added to the parent's usage and traced as one `level: "subtask"` record. |
 
 ## Switch-cost model
 

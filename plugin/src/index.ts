@@ -57,7 +57,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 	let sentAt = 0;
 	let adviceCache: { key: string; advice: Advice } | null = null;
 	let needsContinue = false;
-	let errorContinues = 0; let lastCall = -1; let callOffset = 0; let compacted = false; // 0.5.1: call numbers keep counting across a compaction; retries keep theirs
+	let errorContinues = 0; let lastCall = -1; let callOffset = 0; let compacted: boolean | "retry" = false; pi.on("tool_call", async (e: any) => parentFloorGuard(off, policy, st, e)); // 0.5.1: call numbers keep counting across a compaction, retries keep theirs; floor paths opened only at the floor's tier
 
 	const keyOf = (provider: string, id: string): ModelKey | null =>
 		Object.keys(policy.models).find((k) => policy.models[k].provider === provider && policy.models[k].id === id) ?? null;
@@ -129,7 +129,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 			const t = tracer(ctx);
 			// A decision whose call never produced a message (e.g. aborted) is still recorded.
 			if (pending) t.write({ ...pending, usage: undefined, outcome: "no-response" });
-			if (compacted && request.reason !== "direct") { callOffset = Math.max(callOffset, lastCall + 1 - (request.messages as any[]).filter((m) => m.role === "assistant").length); compacted = false; } const signals = readSignals(request.messages as any, policy.stepUp.window, st.stepUpAt === null ? null : st.stepUpAt - callOffset); signals.callIndex += callOffset; if (request.reason !== "direct") lastCall = signals.callIndex;
+			if (compacted && request.reason !== "direct") { callOffset = Math.max(callOffset, (compacted === "retry" && request.reason === "retry" ? lastCall : lastCall + 1) - (request.messages as any[]).filter((m) => m.role === "assistant").length); compacted = false; } const signals = readSignals(request.messages as any, policy.stepUp.window, st.stepUpAt === null ? null : st.stepUpAt - callOffset); signals.callIndex += callOffset; if (request.reason !== "direct") lastCall = signals.callIndex;
 
 			let to: ModelKey;
 			let effort: string;
@@ -194,7 +194,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 			sentAt = Date.now();
 
 			// A model without credentials (e.g. no NVIDIA_API_KEY) is skipped along its fallback chain.
-			let key = to; const floorMin = off ? 0 : (st.floor?.tier ?? 0); // 0.5.1: the catalog fallback keeps the floor too
+			let key = to; const floorMin = off ? policy.models[policy.pinnedModel].tier : (st.floor?.tier ?? 0); // 0.5.1: the catalog fallback keeps the floor too (routing off: the pinned tier)
 			let model = ctx.modelRegistry.find(policy.models[key].provider, policy.models[key].id);
 			for (let i = 0; (!model || policy.models[key].tier < floorMin) && i <= Object.keys(policy.models).length; i++) {
 				key = policy.models[key].fallback ?? key;
@@ -256,7 +256,7 @@ export default function routedHarness(pi: ExtensionAPI) {
 	});
 
 	pi.on("session_compact", async (event, ctx) => {
-		cache.resetAt = Date.now(); compacted = true; // a compaction is a cache reset: every model starts cold (0.5.1: call numbers continue after it)
+		cache.resetAt = Date.now(); compacted = (event as any).willRetry ? "retry" : true; // a compaction is a cache reset: every model starts cold (0.5.1: call numbers continue after it)
 		tracer(ctx).write({ type: "compaction", ts: new Date().toISOString(), task, reason: (event as any).reason });
 	});
 
@@ -370,9 +370,26 @@ function childFloorGuard(pi: ExtensionAPI) {
 	const policy = loadPolicy(resolve(process.env.ROUTER_POLICY ?? join(HERE, "..", "..", "policy", "routing-policy.json")));
 	const tier = Number(process.env.ROUTER_CHILD_TIER) || 0; // unknown tier: every floor path is blocked
 	pi.on("tool_call", async (event: any) => {
-		const args = event.input ?? {};
-		const paths = ["path", "file_path", "filePath", "file"].map((k) => args[k]).filter((v): v is string => typeof v === "string");
-		const floor = floorTier(policy, { touchedPaths: paths, userText: "" } as any);
+		const floor = floorOfToolCall(policy, event);
 		if (floor.tier > tier) return { block: true, reason: `Router floor "${floor.name}" needs a tier ${floor.tier} model; this sub-task runs on tier ${tier}. Do not open this path; report back so the parent handles it.` };
 	});
+}
+
+/** 0.5.1. The floor of the paths a file tool call names (the same argument names signals.ts reads). */
+function floorOfToolCall(policy: Policy, event: any) {
+	const args = event?.input ?? {};
+	const paths = ["path", "file_path", "filePath", "file"].map((k) => args[k]).filter((v): v is string => typeof v === "string");
+	return floorTier(policy, { touchedPaths: paths, userText: "" } as any);
+}
+
+/** 0.5.1. In the main session a floor applies from the call after a floor path first appears, so the
+ *  call that first names one was chosen without it. If the model in use is below that floor, its file
+ *  tool call on the path is blocked; the floor is kept for the task, and the next call (on the floor's
+ *  tier) can redo the step. Shell commands are not checked (KNOWN_GAPS 10). */
+function parentFloorGuard(off: boolean, policy: Policy, st: RouterState, event: any) {
+	if (off || !st.current) return;
+	const floor = floorOfToolCall(policy, event);
+	if (floor.tier <= policy.models[st.current].tier) return;
+	if (floor.tier > (st.floor?.tier ?? 0)) st.floor = floor;
+	return { block: true, reason: `Router floor "${floor.name}" needs a tier ${floor.tier} model; this step ran on tier ${policy.models[st.current].tier}. Nothing was done. Repeat this step: the next call runs on a tier ${floor.tier} model.` };
 }
