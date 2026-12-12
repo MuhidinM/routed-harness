@@ -6,3 +6,4 @@ node_modules/
 traces/dev/
 .router/
 # runs-aborted/ is committed: held-out attempts stopped before a result (KNOWN_GAPS 30)
+__pycache__/
