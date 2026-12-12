@@ -31,9 +31,9 @@ This is the rule book the router follows. The models, prices, thresholds and lim
 
 | Floor | Applies when | Minimum |
 |---|---|---|
-| `payments-and-auth` | `payments`, `auth`, `billing` or `security` appears as a path segment (at the start, or right after a `/`) in a path the agent passed to a tool (read, edit, write, ls and others with a `path`-style argument; the last 50 such paths), or in the latest user message | Tier 2 (strong) |
+| `payments-and-auth` | `payments`, `auth`, `billing` or `security` appears as a path segment (at the start, or right after a `/`) in a path the agent passed to a tool (read, edit, write, ls and others with a `path`-style argument; the 50 paths most recently seen for the first time), or in the latest user message | Tier 2 (strong) |
 
-A floor wins over step-down, the cost ceiling, error fallbacks and compaction summaries. If no model at the floor's tier is available, the call stays on a model at that tier and may fail rather than run below the floor. Files touched only through shell commands do not count. Where a floor can still be missed (a fallback for a model missing from Pi's catalog, a sub-task, a path that drops out of the last 50) is in KNOWN_GAPS.md.
+A floor wins over step-down, the cost ceiling, error fallbacks and compaction summaries. If no model at the floor's tier is available, the call stays on a model at that tier and may fail rather than run below the floor. Files touched only through shell commands do not count. Where a floor can still be missed is in KNOWN_GAPS.md (items 9-12): a fallback for a model missing from Pi's catalog, a sub-task, a path that drops out of the 50, and one code bug: if the cheap model is cooling down after errors at the moment a floor first applies, and Nemotron 3 Ultra is cooling down too, the call goes to the cheap model instead of Gemini 3.8 Flash.
 
 ## 4. When to step up to the strong model
 
@@ -47,7 +47,9 @@ Signals are counted over the last 8 tool results. Any one of these moves work fr
 | Turns without progress (no successful edit, write, delegated sub-task, or shell command that writes a file) | 6 in a row |
 | The engine advises the strong tier | with confidence 0.6 or more |
 
-A step-up sets reasoning effort to high. The first call starts on the cheap model unless the engine is at least 0.6 sure the task is hard, or a floor applies.
+A step-up sets reasoning effort to high. If no strong model is available (all cooling down after errors), the call stays where it is and the record says `blocked:tier-2-unavailable`. The first call starts on the cheap model unless the engine is at least 0.6 sure the task is hard, or a floor applies.
+
+With the `rules` engine the last row never fires by itself: that engine advises the strong tier only when one of the four signals above has already crossed its threshold, and that signal's own rule fires first.
 
 ## 5. When to step back down
 
@@ -73,19 +75,19 @@ At today's prices the second-last condition always holds (the cheap model's full
 |---|---|
 | 429 (rate limit) | The model is marked unavailable for 5 minutes at its first 429 (6 hours for a daily-quota 429). Pi's own retry stays on it: wait 5 s, then 20 s; a third failure moves to its backup. Even when Pi's retry succeeds, the next new call goes to the backup, because the mark stays for the 5 minutes. |
 | 502, 503, 504 (overloaded) | The same, waiting 5 s, then 15 s. |
-| 413 (request too large) | Move to the backup at once. |
-| Other errors | Retry the same model. |
-| Pi ends the run after a 429, 5xx, 413, quota or overload error | The router adds a short "continue the task" note and asks Pi to continue (at most 3 times); the next call goes to the backup. |
+| 413 (request too large) | Move to the backup at once; the model is also marked unavailable for 5 minutes. |
+| Other errors, including 500 | Retry the same model, with no cooldown. |
+| Pi ends the run after a 429, 502, 503, 504, 413, quota or overload error | The router adds a short "continue the task" note and asks Pi to continue (at most 3 times); the next call goes to the backup. |
 
 No error fallback goes below a floor.
 
 ## 8. Sub-tasks
 
-The agent may hand a self-contained piece of work to a fresh agent through the `delegate_subtask` tool, with a written spec of at most 6,000 characters instead of the conversation. The fresh agent runs on the cheap model unless the parent marks the sub-task hard, the engine is confident it is hard, or a floor applies to the spec or the files listed with it (the parent's own touched paths are not checked). The child stays on that one model; it is not routed call by call.
+The agent may hand a self-contained piece of work to a fresh agent through the `delegate_subtask` tool, with a written spec of at most 6,000 characters instead of the conversation. The fresh agent runs on the cheap model unless the parent marks the sub-task hard, the engine is confident it is hard, or a floor applies to the spec or the files listed with it (the parent's own touched paths are not checked). The child stays on that one model; it is not routed call by call. The floor reads the spec's first 4,000 characters and the listed files. The child does not see the parent's cooldowns, so it can start on a model the parent has marked unavailable, and it has no backup. It runs at Pi's default effort whatever its record says. Its spend counts toward the cost ceiling only when it has finished.
 
 ## 9. Compaction summaries
 
-When Pi compacts a long conversation, the summary request goes to the cheap model (reasoning effort low), or to the floor's tier if a floor applies. It does not check whether that model is cooling down after errors.
+When Pi compacts a long conversation, the summary request goes to the cheap model (reasoning effort low), or to the floor's tier if a floor applies. With no floor it does not check whether the cheap model is cooling down after errors; under a floor it takes a strong model that is not cooling down.
 
 ## How a switch is priced
 
@@ -95,10 +97,10 @@ Before every switch the router writes down what the next call would cost if it s
 
 Two engines, swapped with `ROUTER_ENGINE=rules` or `ROUTER_ENGINE=llm` (or the `engine` field), with no change to this policy:
 
-- `rules` (default, our best engine): no LLM; a score over the signals in rule 4 and a few words in the task text.
+- `rules` (default, our best engine): no LLM; a score over the signals in rule 4 and a few words in the task text. In practice it sets reasoning effort (high when its score says strong) and can hold back a step-down after tests pass while failure counts are still high; it never moves the model by itself (rule 4).
 - `llm`: asks Gemma 4 31B (Google AI Studio) to rate the task and the run; falls back to `rules` on any error. As shipped in 0.5.0 its request is cut off by Gemma's own reasoning, so it always falls back (FAILURES.md).
 
-The engine is asked again only when the signals it sees change.
+The engine is asked again only on the first call or when one of its counts changes (failed commands, failing tests, same-file edits, turns without progress up to 6, tests passing since the step-up); new task text alone does not ask it again.
 
 ## How to turn it off
 
@@ -111,16 +113,16 @@ The engine is asked again only when the signals it sees change.
 
 These are part of the policy but are not numbers in the JSON file:
 
-- Cooldowns after errors: 5 minutes, 6 hours for a daily quota; at most 3 "continue" notes per task.
+- Cooldowns after errors: 5 minutes, 6 hours for a daily quota (a retry streak can cut the 6 hours to 5 minutes: KNOWN_GAPS 33); at most 3 "continue" notes per task.
 - 502 and 504 are handled like 503; a 413 moves to the backup at once (the JSON's `errors` entries for 413 and `then` are descriptive).
 - Effort: high on a step-up, medium on a step-down, low for compaction summaries; otherwise the engine's advice.
 - After the cost ceiling, any call still in flight goes to the cheapest tier the floor allows.
 - A tier's main model is the one whose name has no `-backup`.
-- Sub-task children time out after 15 minutes. `subtasks.defaultModel` in the JSON is not read: sub-tasks use the cheap tier's main model.
+- Sub-task children time out after 15 minutes. `subtasks.defaultModel` in the JSON is checked when the policy loads but not used: sub-tasks use the cheap tier's main model.
 
 ## Changes
 
-- **Text only, 2026-12-12:** after the held-out freeze, this page was corrected to say what the 0.5.0 code does (floors, rule 7, sub-tasks, "Fixed in code"). No rule, number or code changed.
+- **Text only, 2026-12-12:** after the held-out freeze, this page was corrected twice to say what the 0.5.0 code does (floors and their one bug, rules 4 and 7, sub-tasks, compaction, engines, "Fixed in code"). No rule, number or code changed.
 - **0.5.0** (2026-12-11): cheap model changed to Nemotron 3.5 Lightning (NVIDIA build throttled Inkling 2 Mini with 429s after about 700 calls); Inkling becomes the first cheap backup; Nemotron 3 Ultra is treated as caching, in 4,384-token blocks (seen in a tuning run); a 100-turn cap per task for every configuration.
 - **0.4.0** (2026-12-11, from a tuning run on SWE-rebench task BerriAI__litellm-14715): the cost ceiling stops the task instead of pinning the cheap model (it had kept a looping agent running for 314 more calls); step-down needs every step-up signal to be clear (the router had stepped down and back up every 6 calls, using all 6 switches by call 37); shell commands that write files count as progress.
 - **0.3.0** (2026-12-11): pool changed to Nemotron 3 Ultra and Inkling 2 Mini on NVIDIA build (Gemini 4 Hydrogen's free tier allows 20 requests a day); floors also hold on 413 errors and compaction summaries.

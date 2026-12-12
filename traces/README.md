@@ -8,7 +8,7 @@ Tuning-run records (not held-out) are in `observations/raw/`.
 
 | Field | What it is | Written by |
 |---|---|---|
-| `call` | Index of this LLM call in the session (0 = first). `-1` for a sub-task. | `plugin/src/signals.ts:107` |
+| `call` | Number of assistant messages in Pi's context before this call (0 = first). It would restart lower after a compaction (none happened). `-1` for a sub-task. | `plugin/src/signals.ts:107` |
 | `reason` | Why Pi asked for a model: `user` (new turn), `continuation`, `retry` (after a provider error), `direct` (a request outside the agent loop, such as a compaction summary), `subtask` | Pi, passed to `route()` |
 | `level` | `call` (between LLM calls) or `subtask` (fresh context with a written spec) | `plugin/src/index.ts:181`, `:343` |
 | `engine`, `advice` | The engine's name and its advice: tier, effort, confidence, and why. Advice only; the policy decides. | `plugin/src/engines.ts:10-28` |
@@ -34,7 +34,7 @@ Other record types: `plugin_loaded` (first line; `harbor` is set inside a Harbor
 | `unavailable:<model>->fallback` | The current model is cooling down after errors | `policy.ts:132-135` |
 | `floor:payments-and-auth` | A touched path or the task text matches the floor: strong model at once | `policy.ts:138` |
 | `cost-ceiling` | Spend at list prices passed $0.50 | `policy.ts:143-146` |
-| `step-up:failed-commands(n)`, `step-up:failing-tests(n)`, `step-up:same-file-edits(n)`, `step-up:no-progress(n)`, `step-up:engine(c)` | A run signal crossed its threshold, or the engine asked for tier 2 with confidence ≥ 0.6 | `policy.ts:152-163` |
+| `step-up:failed-commands(n)`, `step-up:failing-tests(n)`, `step-up:same-file-edits(n)`, `step-up:no-progress(n)`, `step-up:engine(c)` | A run signal crossed its threshold, or the engine asked for tier 2 with confidence ≥ 0.6 (cannot happen under `rules`: KNOWN_GAPS 20). With `;blocked:tier-2-unavailable` appended, no strong model was available and the call stayed. | `policy.ts:152-163` |
 | `step-down:tests-pass`, `step-down:quiet` | Back to cheap after tests pass, or after 6 calls on strong with no step-up signal, if the switch pays back within 4 calls | `policy.ts:166-177` |
 | `no-switch:step-down:…-does-not-pay(n)` | A step-down was wanted but would not pay back in time (or the warm prefix is over 60,000 tokens) | `policy.ts:178-179` |
 | `no-switch:guard` | Fewer than 3 calls since the last switch, or 6 switches used | `policy.ts:149`, `:183` |
@@ -47,3 +47,8 @@ Other record types: `plugin_loaded` (first line; `harbor` is set inside a Harbor
 3. **What staying would have cost:** `estimates.stay.usd` (prompt side, list price). For a switch, compare it with `estimates.switch.usd` and with the cost of the usage actually reported: `cacheRead × cacheRead price + input × input price` from `policy/routing-policy.json`. For a record that stayed, `stay` is the model that ran, so the estimate can be checked directly against `usage`.
 
 RESULTS.md has a table of every switch in the held-out Best runs with these three numbers side by side.
+
+## Tools
+
+- `python scripts/explain_records.py traces` writes `traces/<task>.explained.md`: every record as one table row in plain words (model that ran, decision, rule, why, stay and switch estimates, reported cost, estimated and reported cached tokens).
+- `node --experimental-strip-types --no-warnings scripts/replay.ts traces/<task>.decisions.jsonl [policy.json]` feeds each record's inputs back through `decide()`. With the policy that ran it should reproduce every decision; with an edited policy it lists the decisions that would change.

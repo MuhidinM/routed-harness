@@ -1,0 +1,4 @@
+{"case":"floor while cheap-backup and strong cool down; Gemini healthy","to":"cheap","tier":1,"rule":"unavailable:cheap-backup->fallback","breaksPolicy":true}
+{"case":"floor while only cheap-backup cools down","to":"strong","tier":2,"rule":"unavailable:cheap-backup->fallback","breaksPolicy":false}
+{"case":"3 failed commands, call index 12 after a compaction, last switch at call 300","to":"cheap","rule":"no-switch:guard","breaksPolicy":true}
+{"case":"6 h quota cooldown, then 3 retries on the same model","to":"strong-backup","rule":"error-429-fallback","cooldownLeftMin":5,"breaksPolicy":true}

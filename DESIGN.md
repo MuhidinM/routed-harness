@@ -1,6 +1,6 @@
 # Design
 
-One Pi 1.8.0 extension ([`plugin/src/index.ts`](plugin/src/index.ts)) registers a virtual model, `router/auto`. Pi calls its `route()` before every LLM request; `route()` returns the real model and thinking level. No request is rewritten (no `before_provider_request`). The plugin adds to Pi's context only the `delegate_subtask` tool and its one-line guidance, and, after a provider error that ends Pi's run, a hidden "continue the task" note ([`index.ts:246-256`](plugin/src/index.ts)). Both are appended, so the cached prefix survives.
+One Pi 1.8.0 extension ([`plugin/src/index.ts`](plugin/src/index.ts)) registers a virtual model, `router/auto`. Pi calls its `route()` before every LLM request; `route()` returns the real model and thinking level. No request is rewritten (no `before_provider_request`). The plugin adds to Pi's context only the `delegate_subtask` tool (its schema, a one-line entry in the tool list and one guideline), and, after a provider error that ends Pi's run, a hidden "continue the task" note ([`index.ts:246-256`](plugin/src/index.ts)). Both are appended, so the cached prefix survives.
 
 ## Engines and their shared interface
 
@@ -35,7 +35,7 @@ prefix  = last call's reported input + cacheRead + cacheWrite + output, plus tex
 payback = ⌈(switch − stay) ÷ (steady(stay) − steady(switch))⌉, steady(m) = prefix × cacheRead(m) + 2,000 × input(m)
 ```
 
-Estimates are logged before the call, the provider's reported usage after it. Pi's cache warming is off, so caches stay warm only through real calls. Measured (observations, section 5): Nemotron 3 Ultra caches in 4,384-token blocks, Inkling 2 Mini in 128; Lightning's block is unmeasured; the Google routes never reported a read. Lifetimes (300 s) are assumed; no model charges a cache-write premium.
+Estimates are logged before the call, the provider's reported usage after it. Pi's cache warming is off, so caches stay warm only through real calls. Measured (observations, section 5): Nemotron 3 Ultra caches in 4,384-token blocks, Inkling 2 Mini in 128; the Google routes never reported a read. Lightning caches in 2,112-token blocks, which we measured only in the held-out runs; the frozen policy rounds Lightning to 1 token, so its cached estimate runs up to one block high (RESULTS.md). Lifetimes (300 s) are assumed; no model charges a cache-write premium.
 
 **When a switch pays**, at a 60,000-token prefix: staying on warm Ultra costs 56,992 × $0.06/M + 3,008 × $0.30/M = $0.0043. Stepping down to cold Lightning costs 60,000 × $0.05/M = $0.0030, so it is cheaper at once (payback 0) and saves about $0.0035 a call after. A step-up from warm Lightning ($0.0007) to cold Ultra costs $0.018 and never pays back: it is bought for success, so it waits for run signals. A switch back to Ultra within 300 s is cheap, since Ultra's cache is still warm (tuning call 68 read 30,688 cached tokens). At these prices every step-down pays at once; the real gate is the guard against leaving a warm prefix over 60,000 tokens (`policy.ts:176`), logged as `does-not-pay(0)`. Sub-task records price the child's first call cold on both models.
 
@@ -49,7 +49,7 @@ Estimates are logged before the call, the provider's reported usage after it. Pi
 
 ## Compaction
 
-A compaction replaces old history with a summary, so the next prefix is new for every model: a cache reset. On `session_compact` the plugin sets `cache.resetAt` and `isWarm` treats every earlier call as cold. The summary request (`reason: "direct"`) goes to the cheapest model the floor allows, at low effort, without a health check. The one tuning run that reached compaction (about 518K tokens) saw both summaries fail on a 429, so the reset path is untested live (KNOWN_GAPS.md).
+A compaction replaces old history with a summary, so the next prefix is new for every model: a cache reset. On `session_compact` the plugin sets `cache.resetAt` and `isWarm` treats every earlier call as cold. The summary request (`reason: "direct"`) goes to the cheapest model the floor allows, at low effort, with no health check unless a floor applies. The one tuning run that reached compaction (about 518K tokens) saw both summaries fail on a 429, so the reset path is untested live (KNOWN_GAPS.md).
 
 ## Does a model change take effect at the next LLM call?
 

@@ -73,7 +73,7 @@ Each configuration runs one trial at a time (two at once crashed WSL on our 16 G
 | `traces/` | Decision records and receipts for the Best runs |
 | `observations/` | What Pi and the providers actually did, with raw logs |
 | `interim/` | Sim Hours world and scenarios (interim submission) |
-| `tests/` | `setmodel-midrun.ts`: does a model change apply at the next call; `engine-swap.ts`: both engines through the same policy, and a floor against injected task text |
+| `tests/` | `setmodel-midrun.ts`: does a model change apply at the next call; `engine-swap.ts`: both engines through the same policy, and a floor against injected task text; `known-gaps.ts`: the frozen code's known failures, reproduced without model calls |
 
 ## What we found that nobody asked about
 
